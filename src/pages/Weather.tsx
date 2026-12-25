@@ -4,55 +4,64 @@ import { Chart } from '@/components/Chart'
 import { Compass, WxIcon } from '@/components/WxIcon'
 import { MetarCard } from '@/components/MetarCard'
 import { WindTriangle } from '@/widgets/WindTriangle'
-import { Ext, Notice, Page, Panel, Slider, Stat, Tabs } from '@/components/ui'
+import { Ext, To, Notice, Page, Panel, Slider, Stat, Tabs } from '@/components/ui'
 import { PLACES } from '@/data/airports'
+import { wakeAll } from '@/services/health'
 import { reloadWeather, useAero, useNow, useWeather, wmo } from '@/services/weather'
+import { Alerts, ObsCard } from '@/components/Official'
+import { reloadOfficial, useOfficial } from '@/services/official'
 import { ago, compass, deg3, fix, int } from '@/lib/format'
 
 const hr = (s: string) => new Date(s + 'Z').toLocaleTimeString('en-CA', { timeZone: 'UTC', hour: 'numeric' }).replace(/\./g, '')
 const day = (s: string, i: number) => (i ? new Date(s + 'T12:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'short' }) : 'Today')
+const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+const AQ: Record<string, string> = { CYYZ: 'Mississauga', CYTZ: 'Toronto Downtown', CYHM: 'Hamilton Mountain', brampton: 'Brampton', mississauga: 'Mississauga', oakville: 'Oakville', burlington: 'Burlington' }
 const RANGE = [{ id: 'temp', label: 'Temperature' }, { id: 'precip', label: 'Precipitation' }, { id: 'snow', label: 'Snowfall' }, { id: 'wind', label: 'Wind' }] as const
 
 export default function Weather() {
   const w = useWeather()
   const aero = useAero()
   const now = useNow()
+  const off = useOfficial()
   const [id, setId] = useState('CYYZ')
   const [tab, setTab] = useState<(typeof RANGE)[number]['id']>('temp')
   const p = w.places[id]
   const from = p ? Math.max(0, p.hourly.time.findIndex((t) => t > p.time) - 1) : 0
   const h24 = useMemo(() => (p ? Array.from({ length: 24 }, (_, i) => from + i).filter((i) => i < p.hourly.time.length) : []), [p, from])
   const h48 = p ? Array.from({ length: 48 }, (_, i) => from + i).filter((i) => i < p.hourly.time.length) : []
-  const ser = (k: string) => h48.map((i, j) => [j, p!.hourly[k][i]] as [number, number])
+  const ser = (k: string) => h48.map((i, j) => [j, num(p!.hourly[k]?.[i])] as [number, number])
   const xf = (v: number) => { const i = h48[Math.round(v)]; return i === undefined ? '' : hr(p!.hourly.time[i]) }
+  const norway = w.source === 'MET Norway', aq = off.aqhi[AQ[id]]
   const place = PLACES.find((x) => x.id === id)!
   return (
     <Page wide title="Weather Centre" deck="Surface weather, winds aloft and aviation reports for the region."
-      actions={<button className="btn" onClick={reloadWeather}><RefreshCw size={15} className={w.loading ? 'animate-spin' : ''} />{w.updated ? `Updated ${ago(now - w.updated)}` : 'Load'}</button>}>
+      actions={<button className="btn" onClick={() => { wakeAll(); reloadWeather(); reloadOfficial() }}><RefreshCw size={15} className={w.loading ? 'animate-spin' : ''} />{w.updated ? `Updated ${ago(now - w.updated)}` : 'Load'}</button>}>
+      <Alerts />
       <div className="flex gap-2 overflow-x-auto pb-3" role="tablist" aria-label="Location">
         {PLACES.map((x) => { const q = w.places[x.id]; return (
           <button key={x.id} role="tab" aria-selected={x.id === id} className="btn !flex-none !px-3 !py-2" onClick={() => setId(x.id)}><span>{x.name}</span>{q && <span className="font-serif text-[19px] leading-none">{Math.round(q.current.temperature_2m)}°</span>}</button>) })}
       </div>
-      {w.error && <Notice tone="warn">Open-Meteo could not be reached ({w.error}). {p ? 'Showing the last forecast saved in this browser.' : 'Try again in a moment.'}</Notice>}
+      {w.error && <Notice tone="warn">Neither forecast service answered. {p ? `Showing the forecast saved ${ago(now - w.updated)}.` : 'Official airport readings are below. The forecast is retried automatically.'}</Notice>}
       {!p && !w.error && <p className="py-10 text-mute">Loading the forecast…</p>}
       {p && <>
+        {norway && <p className="mb-3 text-[14px] text-est">Open-Meteo did not answer, so this forecast comes from MET Norway. It has no gusts, visibility or chance of precipitation.</p>}
         <div className="mt-2 grid gap-4 xl:grid-cols-[1.25fr_1fr]">
           <Panel>
             <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
               <WxIcon kind={wmo(p.current.weather_code)[1]} night={!p.current.is_day} size={136} />
               <div><h2 className="text-[22px]">{place.name}</h2><div className="font-serif text-[86px] leading-[.95]">{Math.round(p.current.temperature_2m)}°</div><div className="text-[18px]">{wmo(p.current.weather_code)[0]}</div>
-                <div className="text-mute">Feels like {Math.round(p.current.apparent_temperature)}°. High {Math.round(p.daily.temperature_2m_max[0])}°, low {Math.round(p.daily.temperature_2m_min[0])}°</div></div>
+                <div className="text-mute">Feels like {int(p.current.apparent_temperature)}°. High {Math.round(p.daily.temperature_2m_max[0])}°, low {Math.round(p.daily.temperature_2m_min[0])}°</div>{aq !== undefined && <div className="text-[14px] text-dim">Air quality health index {fix(aq, 0)}, {aq < 3.5 ? 'low' : aq < 6.5 ? 'moderate' : aq < 10.5 ? 'high' : 'very high'} risk</div>}</div>
               <Sun rise={p.daily.sunrise[0]} set={p.daily.sunset[0]} now={p.time} />
             </div>
             <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 sm:grid-cols-4">
-              <Stat label="Humidity" value={int(p.current.relative_humidity_2m)} unit="%" /><Stat label="Pressure, sea level" value={fix(p.current.pressure_msl / 10, 2)} unit="kPa" /><Stat label="Visibility" value={fix(p.current.visibility / 1000, 1)} unit="km" /><Stat label="Cloud cover" value={int(p.current.cloud_cover)} unit="%" />
-              <Stat label="Precipitation, last 15 min" value={fix(p.current.precipitation, 1)} unit="mm" /><Stat label="Snowfall, last 15 min" value={fix(p.current.snowfall, 1)} unit="cm" /><Stat label="Snow expected today" value={fix(p.daily.snowfall_sum[0], 1)} unit="cm" /><Stat label="Chance of precipitation" value={int(p.daily.precipitation_probability_max[0])} unit="%" />
+              <Stat label="Humidity" value={int(p.current.relative_humidity_2m)} unit="%" /><Stat label="Pressure, sea level" value={fix(p.current.pressure_msl / 10, 2)} unit="kPa" />{num(p.current.visibility) !== null ? <Stat label="Visibility" value={fix(p.current.visibility / 1000, 1)} unit="km" /> : <Stat label="Air quality index" value={aq === undefined ? 'n/a' : fix(aq, 0)} />}<Stat label="Cloud cover" value={int(p.current.cloud_cover)} unit="%" />
+              <Stat label={norway ? 'Precipitation, this hour' : 'Precipitation, last 15 min'} value={fix(p.current.precipitation, 1)} unit="mm" /><Stat label={norway ? 'Snowfall, this hour' : 'Snowfall, last 15 min'} value={fix(p.current.snowfall, 1)} unit="cm" /><Stat label="Snow expected today" value={fix(p.daily.snowfall_sum[0], 1)} unit="cm" />{Number.isFinite(num(p.daily.precipitation_probability_max[0]) ?? NaN) ? <Stat label="Chance of precipitation" value={int(p.daily.precipitation_probability_max[0])} unit="%" /> : <Stat label="Precipitation today" value={fix(p.daily.precipitation_sum[0], 1)} unit="mm" />}
             </div>
           </Panel>
           <Panel title="Wind" aside={`${compass(p.current.wind_direction_10m)}, ${deg3(p.current.wind_direction_10m)}`}>
-            <div className="flex flex-wrap items-center gap-5"><Compass dir={p.current.wind_direction_10m} kt={p.current.wind_speed_10m} gust={p.current.wind_gusts_10m} />
+            <div className="flex flex-wrap items-center gap-5"><Compass dir={p.current.wind_direction_10m} kt={p.current.wind_speed_10m} gust={num(p.current.wind_gusts_10m) ?? undefined} />
               <div className="flex-1"><div className="lab mb-1">Speed and gusts, next 24 hours, km/h</div>
-                <Chart label="Wind speed and gusts" height={160} series={[{ name: 'Sustained', data: h24.map((i, j) => [j, p.hourly.wind_speed_10m[i]]), area: true }, { name: 'Gusts', data: h24.map((i, j) => [j, p.hourly.wind_gusts_10m[i]]), color: '#1fa088' }]} xFmt={xf} yFmt={(v) => int(v)} xTicks={[0, 6, 12, 18, 23]} /></div></div>
+                <Chart label="Wind speed and gusts" height={160} series={[{ name: 'Sustained', data: h24.map((i, j) => [j, num(p.hourly.wind_speed_10m[i])] as [number, number]), area: true }, ...(p.hourly.wind_gusts_10m.some((v) => Number.isFinite(v)) ? [{ name: 'Gusts', data: h24.map((i, j) => [j, num(p.hourly.wind_gusts_10m[i])] as [number, number]), color: '#1fa088' }] : [])]} xFmt={xf} yFmt={(v) => int(v)} xTicks={[0, 6, 12, 18, 23]} /></div></div>
           </Panel>
         </div>
         <Panel className="mt-4" title="Next 24 hours">
@@ -65,23 +74,26 @@ export default function Weather() {
             {tab === 'temp' && <Chart label="Temperature" height={230} yLabel="°C" series={[{ name: 'Air temperature', data: ser('temperature_2m') }, { name: 'Feels like', data: ser('apparent_temperature'), color: '#1fa088', dash: true }]} xFmt={xf} yFmt={(v) => `${Math.round(v)}°`} xTicks={[0, 8, 16, 24, 32, 40, 47]} />}
             {tab === 'precip' && <Chart label="Precipitation" height={230} yLabel="mm per hour, liquid equivalent" series={[{ name: 'Precipitation', data: ser('precipitation'), bars: true }]} y={[0, Math.max(1, ...ser('precipitation').map((d) => d[1])) * 1.1]} xFmt={xf} yFmt={(v) => fix(v, 1)} xTicks={[0, 8, 16, 24, 32, 40, 47]} />}
             {tab === 'snow' && <><Chart label="Snowfall accumulation" height={230} yLabel="cm, accumulated" series={[{ name: 'Accumulated snowfall', data: ser('snowfall').reduce<[number, number][]>((a, d) => [...a, [d[0], (a.at(-1)?.[1] ?? 0) + (d[1] ?? 0)]], []), area: true }]} y={[0, Math.max(1, ser('snowfall').reduce((a, d) => a + (d[1] ?? 0), 0)) * 1.1]} xFmt={xf} yFmt={(v) => fix(v, 1)} xTicks={[0, 8, 16, 24, 32, 40, 47]} /></>}
-            {tab === 'wind' && <Chart label="Wind" height={230} yLabel="km/h" series={[{ name: 'Sustained', data: ser('wind_speed_10m') }, { name: 'Gusts', data: ser('wind_gusts_10m'), color: '#1fa088' }]} xFmt={xf} yFmt={(v) => int(v)} xTicks={[0, 8, 16, 24, 32, 40, 47]} />}
+            {tab === 'wind' && <Chart label="Wind" height={230} yLabel="km/h" series={[{ name: 'Sustained', data: ser('wind_speed_10m') }, ...(p.hourly.wind_gusts_10m.some((v) => Number.isFinite(v)) ? [{ name: 'Gusts', data: ser('wind_gusts_10m'), color: '#1fa088' }] : [])]} xFmt={xf} yFmt={(v) => int(v)} xTicks={[0, 8, 16, 24, 32, 40, 47]} />}
           </div></Panel>
           <Panel title="Seven days"><Week p={p} /></Panel>
         </div>
       </>}
-      <h2 className="mb-1 mt-12 text-[30px]">Aviation reports</h2>
+      <h2 className="mb-1 mt-12 text-[30px]">Airport stations now</h2>
+      <p className="mb-4 max-w-[70ch] text-mute">Readings from the official instruments at each airport, checked every three minutes.</p>
+      <div className="grid gap-4 lg:grid-cols-3">{(['CYYZ', 'CYTZ', 'CYHM'] as const).map((s) => <ObsCard key={s} icao={s} />)}</div>
+      <h2 className="mb-1 mt-12 text-[30px]">METAR and TAF</h2>
       <p className="mb-4 max-w-[70ch] text-mute">A METAR is the observation at the airport. A TAF is the forecast for the 5 nautical miles around it. Point at or tap any group to see what it means.</p>
       <div className="grid gap-4 lg:grid-cols-3">{(['CYYZ', 'CYTZ', 'CYHM'] as const).map((s) => <MetarCard key={s} icao={s} />)}</div>
       {!Object.keys(aero.stations).length && <div className="mt-4"><Decoder /></div>}
       <div className="mt-12 grid gap-4 lg:grid-cols-2">
         <Panel title="Winds aloft over Pearson" aside="Open-Meteo pressure levels">
           {w.aloft.length ? <><Chart label="Wind by altitude" height={250} xLabel="Wind speed, kt" yLabel="Altitude, thousands of ft" series={[{ name: 'Wind', data: w.aloft.map((l) => [l.ws, l.alt / 1000]) }]} x={[0, Math.max(40, ...w.aloft.map((l) => l.ws)) * 1.05]} y={[0, 36]} yFmt={(v) => int(v)} xFmt={(v) => int(v)} marks={w.aloft.filter((_, i) => i % 2 === 0).map((l) => ({ x: l.ws, y: l.alt / 1000, label: compass(l.wd) }))} />
-            <p className="mt-2 text-[14px] text-mute">Labels show the direction the wind blows from. The live map uses this profile to estimate true airspeed for aircraft that do not report it.</p></> : <p className="text-mute">Loads with the forecast.</p>}
+            <p className="mt-2 text-[14px] text-mute">Labels show the direction the wind blows from. The live map uses this profile to estimate true airspeed for aircraft that do not report it.</p></> : <p className="text-mute">{w.loading ? 'Loading the forecast…' : `${w.source || 'The current forecast'} does not include winds aloft. They return when Open-Meteo answers. Flight Analytics shows winds measured by aircraft.`}</p>}
         </Panel>
         <Lab />
       </div>
-      <p className="mt-8 text-[14px] text-dim">Forecast by <Ext href="https://open-meteo.com/">Open-Meteo</Ext>, CC BY 4.0. These values come from a numerical model, not a station at each address. METAR and TAF from the <Ext href="https://aviationweather.gov/">Aviation Weather Center</Ext>{aero.updated ? `, fetched ${ago(now - aero.updated)}` : ''}.</p>
+      <p className="mt-8 text-[14px] text-dim">Forecast by <Ext href="https://open-meteo.com/">Open-Meteo</Ext> or, if it fails, <Ext href="https://api.met.no/">MET Norway</Ext>, both CC BY 4.0. These values come from a numerical model, not a station at each address. METAR and TAF from the <Ext href="https://aviationweather.gov/">Aviation Weather Center</Ext>{aero.updated ? `, fetched ${ago(now - aero.updated)}` : ''}. Station readings, alerts and air quality: <Ext href="https://eccc-msc.github.io/open-data/licence/readme_en/">Environment and Climate Change Canada</Ext>. Airport observations provided by NAV CANADA. All rights reserved. <To to="/status">Source health</To></p>
     </Page>
   )
 }

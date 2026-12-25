@@ -21,6 +21,8 @@ const Research = lazy(() => import('@/pages/Research'))
 const Database = lazy(() => import('@/pages/Database'))
 const Glossary = lazy(() => import('@/pages/Glossary'))
 const Facts = lazy(() => import('@/pages/Facts'))
+const Status = lazy(() => import('@/pages/Status'))
+const Analytics = lazy(() => import('@/pages/Analytics'))
 const About = lazy(() => import('@/pages/About'))
 
 class Boundary extends Component<{ children: ReactNode; k: string }, { err: Error | null }> {
@@ -68,6 +70,8 @@ export default function App() {
             <Route path="/database/:id" element={<Database />} />
             <Route path="/glossary" element={<Glossary />} />
             <Route path="/facts" element={<Facts />} />
+            <Route path="/status" element={<Status />} />
+            <Route path="/analytics" element={<Analytics />} />
             <Route path="/about" element={<About />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -23,9 +23,9 @@ const aircraft = async () => {
   for (const [source, u] of AIRCRAFT) try { return { ...(await get(u)) as object, source } } catch (e) { last = e }
   throw last
 }
-const ROUTES: Record<string, { ttl: number; load: () => Promise<unknown> }> = {
-  '/aircraft': { ttl: 8, load: aircraft },
-  '/aero': { ttl: 300, load: async () => { const [metar, taf] = await Promise.all([get(`${AWC}/metar?ids=${IDS}&format=json`), get(`${AWC}/taf?ids=${IDS}&format=json`)]); return { metar, taf, fetched: Math.floor(Date.now() / 1000) } } },
+const ROUTES: Record<string, { ttl: number; keep: number; load: () => Promise<unknown> }> = {
+  '/aircraft': { ttl: 8, keep: 45, load: aircraft },
+  '/aero': { ttl: 300, keep: 7200, load: async () => { const [metar, taf] = await Promise.all([get(`${AWC}/metar?ids=${IDS}&format=json`), get(`${AWC}/taf?ids=${IDS}&format=json`)]); return { metar, taf, fetched: Math.floor(Date.now() / 1000) } } },
 }
 
 export const allowed = (origin: string | null, list = '') => {
@@ -45,14 +45,18 @@ export default {
     // One cache entry per route, shared by all visitors, keeps the load on the free sources low.
     const cache = (globalThis as any).caches?.default as Cache | undefined
     const key = new Request(url.origin + url.pathname)
+    const spare = new Request(`${url.origin}${url.pathname}/last-good`)
     const hit = await cache?.match(key)
     if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), ...cors } })
     try {
       const body = JSON.stringify(await route.load())
       const headers = { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${route.ttl}` }
-      if (cache) ctx.waitUntil(cache.put(key, new Response(body, { headers })))
+      if (cache) ctx.waitUntil(Promise.all([cache.put(key, new Response(body, { headers })), cache.put(spare, new Response(body, { headers: { ...headers, 'Cache-Control': `public, max-age=${route.keep}` } }))]))
       return new Response(body, { headers: { ...headers, ...cors } })
     } catch (e) {
+      // Every source failed: hand out the last good copy for a short while. It carries its own time, so the site can show its age.
+      const last = await cache?.match(spare)
+      if (last) return new Response(last.body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Stale': '1', ...cors } })
       return Response.json({ error: e instanceof Error ? e.message : 'Source unavailable' }, { status: 502, headers: cors })
     }
   },

@@ -1,6 +1,6 @@
 export const TZ = 'America/Toronto'
 export const clock = (t: number | Date, sec = false) =>
-  new Date(typeof t === 'number' ? t * 1000 : t).toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit', ...(sec && { second: '2-digit' }), hour12: false })
+  new Date(typeof t === 'number' ? t * 1000 : t).toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit', ...(sec && { second: '2-digit' }), hourCycle: 'h23' })
 export const longDate = (d: Date | string) =>
   new Date(d).toLocaleDateString('en-CA', { timeZone: typeof d === 'string' ? 'UTC' : TZ, weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
 export const int = (x: number | null | undefined, dash = 'n/a') => (x === null || x === undefined || Number.isNaN(x) ? dash : Math.round(x).toLocaleString('en-CA'))

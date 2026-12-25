@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Page, Panel, To } from '@/components/ui'
 import { Chart, SERIES } from '@/components/Chart'
 import { DAYS } from '@/data/days'
+import { useOfficial } from '@/services/official'
 import { daySummary, localInsights } from '@/lib/insights'
 import { loadLibrary, rank } from '@/lib/library'
 import { trackRate } from '@/lib/flight'
@@ -22,7 +23,8 @@ export default function Research() {
   const [day, setDay] = useState(DAYS[0])
   const ix = useAsync(() => dayIndex(day), [day])
   const traffic = useTraffic(), wx = useWeather(), aero = useAero()
-  const now = localInsights({ traffic, wx: wx.places.CYYZ, aloft: wx.aloft, aero })
+  const official = useOfficial()
+  const now = localInsights({ traffic, wx: wx.places.CYYZ, aloft: wx.aloft, aero, official })
   return (
     <Page title="Engineering Research" deck="Ask the library a question, read what the data says about each day, and check the site’s own methods.">
       <Panel title="Ask the library">

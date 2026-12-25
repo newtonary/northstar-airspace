@@ -122,7 +122,7 @@ function FeedBadge() {
   const t = useTraffic()
   const live = t.mode === 'live' && t.status === 'ok'
   return (
-    <NavLink to="/about#data" className="btn !min-h-[32px] shrink-0 text-[13px]" title={t.message}>
+    <NavLink to="/status" className="btn !min-h-[32px] shrink-0 text-[13px]" title={t.message}>
       {live ? <span className="live-dot" /> : <span className="h-2 w-2 rounded-full bg-est" />}
       {live ? 'Live' : t.mode === 'recorded' ? <>Recorded<span className="-ml-[3px] hidden sm:inline"> traffic</span></> : 'Connecting'}
     </NavLink>
@@ -170,7 +170,7 @@ function Footer() {
   return (
     <footer className="mt-auto border-t border-line bg-[#050c1a]/85 px-5 py-6 text-[13px] text-dim sm:px-8">
       <p className="max-w-[90ch]">{DISCLAIMER}</p>
-      <p className="mt-2">Part of Northstar Intelligence. Data from adsb.lol (ODbL), Open-Meteo (CC BY 4.0), aviationweather.gov and OpenStreetMap contributors. <NavLink className="link" to="/about">Sources and licences</NavLink></p>
+      <p className="mt-2">Part of Northstar Intelligence. Data from adsb.lol (ODbL), Open-Meteo and MET Norway (CC BY 4.0), Environment and Climate Change Canada, aviationweather.gov and OpenStreetMap contributors. <NavLink className="link" to="/about">Sources and licences</NavLink></p>
     </footer>
   )
 }

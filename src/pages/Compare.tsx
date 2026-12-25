@@ -8,12 +8,13 @@ import { AIRCRAFT } from '@/data/aircraft'
 import { DAYS } from '@/data/days'
 import { isa } from '@/lib/aero'
 import { FT_M } from '@/lib/geo'
-import { fix, int } from '@/lib/format'
+import { compass, fix, int } from '@/lib/format'
 import { dayIndex, useAsync } from '@/services/archive'
+import { latest, useOfficial } from '@/services/official'
 import { useWeather, wmo } from '@/services/weather'
 
 export default function Compare() {
-  const wx = useWeather()
+  const wx = useWeather(), off = useOfficial()
   const [idx, setIdx] = useState(true)
   const { data } = useAsync(() => Promise.all(DAYS.map(dayIndex)), [])
   const med = (x: number[]) => (x.length ? [...x].sort((a, b) => a - b)[x.length >> 1] : NaN)
@@ -31,7 +32,7 @@ export default function Compare() {
         {row('Passengers, 2025', (a) => (a.pax.at(-1)![1] >= 1 ? `${a.pax.at(-1)![1].toFixed(1)} million` : `${int(a.pax.at(-1)![1] * 1000)} thousand`))}
         {row('Landings in the three recorded days', (a) => int(land(a.icao).length))}{row('Median final approach angle', (a) => `${fix(med(land(a.icao).filter((r) => r.finalNm >= 3 && r.ang > 1 && r.ang < 8).map((r) => r.ang)), 2)}°`)}{row('Median speed on final', (a) => `${int(med(land(a.icao).map((r) => r.gs)))} kt`)}
         {row('Most common type landing', (a) => { const m = land(a.icao).reduce<Record<string, number>>((o, r) => { if (r.type) o[r.type] = (o[r.type] ?? 0) + 1; return o }, {}); return Object.entries(m).sort((p, q) => q[1] - p[1])[0]?.[0] ?? '…' })}
-        {row('Weather now', (a) => { const c = wx.places[a.icao]?.current; return c ? `${Math.round(c.temperature_2m)} °C, ${wmo(c.weather_code)[0].toLowerCase()}, wind ${Math.round(c.wind_speed_10m)} km/h` : 'not available' })}
+        {row('Weather now', (a) => { const o = latest(off, a.icao); if (o) return `${o.temp.toFixed(0)} °C, wind ${compass(o.wd)} ${int(o.ws)} kt, ${o.category ?? 'category n/a'}`; const c = wx.places[a.icao]?.current; return c ? `${Math.round(c.temperature_2m)} °C, ${wmo(c.weather_code)[0].toLowerCase()}, wind ${Math.round(c.wind_speed_10m)} km/h` : 'not available' })}
       </tbody></table></div></Panel>
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
         <Panel title="Passengers" aside={<button className="link" onClick={() => setIdx(!idx)}>{idx ? 'Show millions' : 'Show 2019 = 100'}</button>}><Chart label="Passengers by year at the three airports" height={280} xFmt={(v) => v.toFixed(0)} yLabel={idx ? '2019 = 100' : 'Million'} series={AIRPORTS.map((a) => ({ name: a.short, data: a.pax.map(([y, v]) => [y, idx ? (v / a.pax.find((p) => p[0] === 2019)![1]) * 100 : v] as [number, number]) }))} /></Panel>

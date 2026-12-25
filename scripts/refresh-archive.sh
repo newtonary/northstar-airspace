@@ -8,6 +8,7 @@ day=${1:?give a UTC date, YYYY-MM-DD}
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 python3 -I scripts/extract_day.py "$day" "$tmp/day.jsonl"   # streams several GB, keeps only the local area
 node --experimental-strip-types scripts/digest.ts "$tmp/day.jsonl" "$day" "public/archive/$day"
+node --experimental-strip-types scripts/paths.ts "$day"
 node - "$day" <<'JS'
 const fs = require('fs'), f = 'src/data/days.json', day = process.argv[2]
 const all = [...new Set([day, ...JSON.parse(fs.readFileSync(f))])].sort().reverse()

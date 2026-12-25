@@ -11,7 +11,9 @@ import { RUNWAYS } from '@/data/runways'
 import { D2R } from '@/lib/geo'
 import { compass, int } from '@/lib/format'
 import { useTraffic } from '@/services/traffic'
+import { latest, useOfficial } from '@/services/official'
 import { useWeather } from '@/services/weather'
+import { Alerts, ObsCard } from '@/components/Official'
 
 const PHOTOS: Record<string, [string, string][]> = { CYYZ: [['yyz-t1', 'Terminal 1 from Highway 401.'], ['yyz-infield', 'The Infield Concourse.'], ['yyz-landing', 'Arrival over the airport boundary.']], CYTZ: [['ytz-aerial', 'The airport from the air.'], ['ytz-runway', 'Runway 08/26.'], ['dh8d', 'A Porter Dash 8-400 and the skyline.']], CYHM: [['yhm-dc3', 'A Douglas DC-3 of the Canadian Warplane Heritage Museum.']] }
 
@@ -21,13 +23,16 @@ export default function Airport() {
   const t = useTraffic()
   const wx = useWeather()
   if (!a) return <Navigate to="/airports/cyyz" replace />
-  const c = wx.places[a.icao]?.current
-  const kt = c ? c.wind_speed_10m / 1.852 : 0
+  const o = latest(useOfficial(), a.icao), f = wx.places[a.icao]?.current
+  // The station's own reading first, the forecast model if the station is not available.
+  const c = o ? { wind_direction_10m: o.wd } : f
+  const kt = o ? o.ws : f ? f.wind_speed_10m / 1.852 : 0
   const rs = RUNWAYS.filter((r) => r.airport === a.icao).sort((p, q) => q.lengthFt - p.lengthFt)
   const flow = t.aircraft.filter((x) => x.flow.ap === a.icao)
   const L = rs[0].ids.join('/')
   return (
     <Page key={a.icao} wide title={a.name} deck={a.blurb} actions={<><Link className="btn" to={`/hub/approach?ap=${a.icao}`}>Replay arrivals</Link><Link className="btn" to={`/airports/charts?ap=${a.icao}`}>Charts</Link></>}>
+      <Alerts />
       <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
         <Photo id={a.photo} alt={a.name} ratio="16/9" />
         <div className="panel relative h-[330px] overflow-hidden xl:h-auto xl:min-h-[330px]"><MapView key={a.icao} center={[a.lon, a.lat]} zoom={a.icao === 'CYTZ' ? 13.6 : 12.2} airports={false} landmarks label={`Map of ${a.name}`}><AircraftLayer filter={() => true} selected={null} onSelect={() => {}} onHover={() => {}} trails /></MapView></div>
@@ -45,10 +50,12 @@ export default function Airport() {
           <h3 className="mb-2 mt-6 text-[18px]">How it works here</h3>
           <ul className="space-y-2 text-[15px] text-mute">{a.ops.map((o) => <li key={o}>{o}</li>)}</ul>
         </Panel>
-        <MetarCard icao={a.icao} />
-        <Panel title="Passengers by year" aside="millions"><Chart label={`Passengers at ${a.short} by year`} height={240} series={[{ name: 'Passengers', data: a.pax, bars: true }]} xFmt={(v) => v.toFixed(0)} yFmt={(v) => String(+v.toFixed(2))} x={[2009.4, 2025.6]} xTicks={[2010, 2013, 2016, 2019, 2022, 2025]} />{a.paxNote && <p className="mt-2 text-[14px] text-mute">{a.paxNote}</p>}</Panel>
+        <div className="grid content-start gap-5"><ObsCard icao={a.icao} /><MetarCard icao={a.icao} /></div>
+        <div className="grid content-start gap-5">
+          <Panel title="Passengers by year" aside="millions"><Chart label={`Passengers at ${a.short} by year`} height={240} series={[{ name: 'Passengers', data: a.pax, bars: true }]} xFmt={(v) => v.toFixed(0)} yFmt={(v) => String(+v.toFixed(2))} x={[2009.4, 2025.6]} xTicks={[2010, 2013, 2016, 2019, 2022, 2025]} />{a.paxNote && <p className="mt-2 text-[14px] text-mute">{a.paxNote}</p>}</Panel>
         <Panel title="Terminals"><dl className="space-y-3">{a.terminals.map((x) => <div key={x.name}><dt>{x.name}</dt><dd className="text-[15px] text-mute">{x.text}</dd></div>)}</dl><p className="mt-4 text-[14px]"><Ext href={a.site}>Airport website</Ext></p></Panel>
         <Panel title="Radio frequencies" aside="MHz"><table className="data"><tbody>{a.freqs.map((f) => <tr key={f.use}><td>{f.use}</td><td>{f.mhz}</td></tr>)}</tbody></table><p className="mt-3 text-[13px] text-dim">From OurAirports, a volunteer-maintained public-domain list. Not checked against the Canada Flight Supplement. <To to="/atc">Listening guide</To></p></Panel>
+        </div>
       </div>
       <h2 className="mb-3 mt-9 text-[26px]">Worth knowing</h2>
       <ul className="grid gap-x-10 gap-y-3 text-[16px] text-[#d5e2f3] md:grid-cols-2">{AIRPORT_FACTS[a.icao].map((f) => <li key={f} className="border-t border-line pt-3">{f}</li>)}</ul>

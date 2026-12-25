@@ -19,6 +19,23 @@ By **Ata Ul Haye Ahmad**, Mechanical Engineering student at McMaster University.
 
 Reported values carry a blue diamond and estimated values an amber ring, everywhere on the site.
 
+### Analytics and 3D
+
+- **Flight Analytics** works in the browser on the recorded days: runway use through the day, landing spacing, approach corridor bands for height, speed and energy, a ranking of unusual arrivals with replay links, approach-quality checks, winds measured by aircraft, and a 30-day wind rose and runway usability from official station readings.
+- **3D map**: aircraft and trails at their height (drawn 5 times larger), a follow camera, an orbit, and every path of a recorded day coloured by altitude with a time-lapse. It is a custom WebGL2 layer in `src/components/Flights3D.tsx`. Links work: `/?view=3d&paths=1`.
+
+### When a source fails
+
+| Data | Main source | Backups |
+| --- | --- | --- |
+| Aircraft | adsb.lol through the relay | adsb.fi through the relay, the relay's last good copy (45 s), then labelled recorded days |
+| Forecast | Open-Meteo | MET Norway, then the last forecast saved in the browser (up to a day old, with its age) |
+| Airport readings | Environment and Climate Change Canada stations, every 3 min | METAR through the relay, then a scheduled snapshot |
+| Warnings, air quality | Environment and Climate Change Canada | none |
+| The site itself | GitHub Pages | a service worker keeps opened pages and recorded days for offline use |
+
+Dropped requests are retried once. Three failures in a row rest a source for 30 s, then longer. The **Data Health** page shows the state of each one. MET Norway has no gusts, visibility or winds aloft, so those read n/a while it is in use.
+
 ## Run it
 
 Node 22 or newer.
@@ -86,6 +103,9 @@ React, TypeScript, Vite, Tailwind CSS, MapLibre GL, PMTiles, KaTeX, PDF.js and L
 - LiveATC does not allow other sites to embed its streams, so the ATC page links to it.
 - Scheduled GitHub workflows can run late. Every report shows its own observation time.
 - The simulator is a point-mass model with no rotational dynamics.
+
+- Analytics describe three recorded days, not a season. Crosswind and runway shares come from wind alone; controllers also weigh noise, traffic and runway closures.
+- Approach-quality checks use ADS-B ground speed and pressure altitude, so gusts and position error count against an approach.
 
 ## Licence
 

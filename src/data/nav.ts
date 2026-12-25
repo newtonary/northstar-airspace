@@ -1,4 +1,4 @@
-import { Radar, PlaneTakeoff, CloudSnow, RadioTower, Compass, TowerControl, BookOpen, type LucideIcon } from 'lucide-react'
+import { Radar, PlaneTakeoff, CloudSnow, RadioTower, Compass, TowerControl, BookOpen, ChartSpline, type LucideIcon } from 'lucide-react'
 
 export interface NavItem { to: string; label: string }
 export interface NavGroup { id: string; label: string; icon: LucideIcon; items: NavItem[] }
@@ -6,6 +6,7 @@ export interface NavGroup { id: string; label: string; icon: LucideIcon; items: 
 export const TOP: (NavItem & { icon: LucideIcon })[] = [
   { to: '/', label: 'Live Flight Map', icon: Radar },
   { to: '/explorer', label: 'Aircraft Explorer', icon: PlaneTakeoff },
+  { to: '/analytics', label: 'Flight Analytics', icon: ChartSpline },
   { to: '/weather', label: 'Weather Centre', icon: CloudSnow },
   { to: '/atc', label: 'ATC Communications', icon: RadioTower },
 ]
@@ -42,6 +43,7 @@ export const GROUPS: NavGroup[] = [
       { to: '/database', label: 'Aircraft Database' },
       { to: '/glossary', label: 'Aviation Glossary' },
       { to: '/facts', label: 'Interesting Facts' },
+      { to: '/status', label: 'Data Health' },
       { to: '/about', label: 'About Northstar' },
     ],
   },

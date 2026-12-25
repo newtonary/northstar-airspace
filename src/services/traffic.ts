@@ -1,3 +1,4 @@
+import { fetchJson, report, wakeAll } from './health'
 import { useSyncExternalStore } from 'react'
 import { angDiff, bearing, distNm, lerp, lerpAngle, project } from '@/lib/geo'
 import { unpack, type PackedFlight } from '@/lib/codec'
@@ -93,7 +94,7 @@ const relay = () => (getSettings().relay || import.meta.env.VITE_RELAY_URL || ''
 const feeds = () => {
   const r = relay()
   return [
-    ...(r ? [{ name: 'adsb.lol', url: `${r}/aircraft` }] : []),
+    ...(r ? [{ id: 'relay-aircraft' as const, name: 'adsb.lol', url: `${r}/aircraft` }] : []),
   ]
 }
 
@@ -117,9 +118,7 @@ async function poll() {
   if (good) list.sort((a, b) => +(b.name === good) - +(a.name === good))
   for (const f of list) {
     try {
-      const r = await fetch(f.url, { signal: AbortSignal.timeout(7000), cache: 'no-store' })
-      if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      const j = await r.json()
+      const j = await fetchJson(f.id, f.url, { timeout: 7000, retry: false })
       const { now, list: ac } = parseV2(j)
       if (state.mode !== 'live') return
       ingest(now, ac)
@@ -131,13 +130,17 @@ async function poll() {
     } catch { /* try the next feed */ }
   }
   misses++
+  if (state.mode !== 'live') return
+  // Old positions must not linger as if they were current.
+  prune(Date.now() / 1000)
   // Nothing answered: show real recorded traffic instead, clearly labelled, and keep the map useful.
   if (!hist.size && !chosen) {
     startRecorded(DAYS[0], relay() ? 'The live feed did not answer, so this is recorded traffic.' : 'The live feed is not connected, so this is recorded traffic.')
     return
   }
-  emit({ status: 'down', message: 'The live feed is not answering. Retrying.' })
-  timer = setTimeout(poll, Math.min(60000, POLL_MS * 2 ** misses))
+  if (!relay()) { emit({ status: 'down', message: 'Live aircraft are not connected yet. They need the relay described under Settings.' }); return }
+  emit({ status: 'down', message: 'The live feed is not answering. Trying again' })
+  timer = setTimeout(poll, Math.min(60000, POLL_MS * 2 ** Math.min(misses, 4)))
 }
 
 function ingest(now: number, list: Aircraft[]) {
@@ -150,10 +153,13 @@ function ingest(now: number, list: Aircraft[]) {
     a.cs ||= old?.cs ?? ''
     hist.set(a.hex, a)
   }
+  record(prune(now))
+}
+function prune(now: number) {
   for (const [k, a] of hist) if (now - a.t > 75) hist.delete(k)
   const all = [...hist.values()]
   emit({ aircraft: all })
-  record(all)
+  return all
 }
 
 /* ---------- Recorded traffic ---------- */
@@ -167,7 +173,7 @@ export function loadHour(day: string, h: number) {
   if (!hours.has(k)) {
     const d0 = Date.parse(day + 'T00:00:00Z') / 1000
     const p = fetch(asset(`archive/${k}.json`)).then((r) => { if (!r.ok) throw new Error('missing hour'); return r.json() }).then((j: PackedFlight[]) => j.map((f) => unpack(f, d0)))
-    p.catch(() => hours.delete(k))
+    p.then(() => report('archive', true), (e) => { report('archive', false, 0, String(e.message)); hours.delete(k) })
     hours.set(k, p)
   }
   return hours.get(k)!
@@ -189,6 +195,7 @@ export function startRecorded(day = state.day, message = 'Recorded traffic', at?
 }
 
 export function startLive() {
+  wakeAll()
   chosen = true; misses = 0
   clearTimeout(timer)
   hist.clear()
@@ -261,4 +268,4 @@ function subscribe(f: () => void) {
 }
 export const useTraffic = () => useSyncExternalStore(subscribe, () => state)
 export const getTraffic = () => state
-export function reconnect() { if (state.mode === 'live') poll(); else startLive() }
+export function reconnect() { wakeAll(); if (state.mode === 'live') poll(); else startLive() }

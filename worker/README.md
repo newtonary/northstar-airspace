@@ -11,4 +11,4 @@ This Worker passes their public data through. It runs on Cloudflare's free plan 
 
 If the site moves to another address, change `ALLOWED_ORIGINS` in `wrangler.toml` and deploy again.
 
-adsb.lol limits how many requests one address may make. Responses are cached for 8 seconds and shared between visitors. If adsb.lol does not answer, the relay asks [adsb.fi](https://adsb.fi/), whose data is for personal, non-commercial use. If neither answers, the relay replies with an error and the site falls back to labelled recordings.
+adsb.lol limits how many requests one address may make. If both sources fail, the relay repeats its last good answer for up to 45 seconds. Responses are cached for 8 seconds and shared between visitors. If adsb.lol does not answer, the relay asks [adsb.fi](https://adsb.fi/), whose data is for personal, non-commercial use. If neither answers, the relay replies with an error and the site falls back to labelled recordings.

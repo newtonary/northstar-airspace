@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { X } from 'lucide-react'
+import { Crosshair, X } from 'lucide-react'
 import { Chart } from './Chart'
 import { Estimated, Notice, Photo, Reported, Stat, Tabs } from './ui'
 import { WindTriangle } from '@/widgets/WindTriangle'
@@ -21,7 +21,7 @@ const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'dynamics', label: 'F
 type Tab = (typeof TABS)[number]['id']
 const SQ: Record<string, string> = { '7500': 'unlawful interference code', '7600': 'radio failure code', '7700': 'general emergency code', '1200': 'VFR code' }
 
-export function AircraftPanel({ a, close }: { a: Aircraft; close: () => void }) {
+export function AircraftPanel({ a, close, follow, three, onFollow }: { three: boolean; a: Aircraft; close: () => void; follow: boolean; onFollow: () => void }) {
   const [tab, setTab] = useState<Tab>('overview')
   const t = useTraffic()
   const { aloft } = useWeather()
@@ -55,6 +55,7 @@ export function AircraftPanel({ a, close }: { a: Aircraft; close: () => void }) 
       <div className="flex items-start justify-between gap-3 p-4 pb-2">
         <div><h2 className="text-[25px]">{a.cs || a.reg || a.hex.toUpperCase()}</h2><div className="text-[14px] text-mute">{type ? (isExact(type, a.type) ? type.name : `${type.family}, ${a.type}`) : a.desc || a.type || 'Type not reported'}{a.reg && `, ${a.reg}`}</div></div>
         <div className="flex items-center gap-2"><span className="rounded-md bg-accent/20 px-2 py-0.5 text-[13px]" title="Inferred from altitude and track">{phase ? 'On final' : { arrival: 'Arriving', departure: 'Departing', overflight: a.alt > 16000 ? 'Overflight' : 'Local', ground: 'On ground' }[a.flow.kind]}{ap && ` ${ap.iata}`}</span>
+          <button className="btn !min-h-0 !px-2 !py-1 text-[13px]" aria-pressed={follow} onClick={onFollow}><Crosshair size={14} />Follow</button>
           <button className="btn !min-h-0 !p-1.5" aria-label="Close" onClick={close}><X size={16} /></button></div>
       </div>
       <div className="px-4"><Tabs tabs={TABS} value={tab} onChange={setTab} /></div>
@@ -68,7 +69,7 @@ export function AircraftPanel({ a, close }: { a: Aircraft; close: () => void }) 
           </div>
           <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[13px] text-dim">
             <p><Reported>Reported {clock(a.t, true)}, {ago(t.t - a.t)}</Reported></p>
-            <p>The moving icon between reports is {t.mode === 'live' ? 'projected along the last track for up to 25 s' : 'interpolated between recorded positions'}. Blue dots on the trail are the reported positions; the dashed amber line is the next 90 s at the current track and speed.</p>
+            <p>The moving icon between reports is {t.mode === 'live' ? 'projected along the last track for up to 25 s' : 'interpolated between recorded positions'}. {!three && 'Blue dots on the trail are the reported positions; the dashed amber line is the next 90 s at the current track and speed.'}</p>
             <p>Altitude is pressure altitude (1013.25 hPa).</p>
           </div>
           {type && <Link className="btn mt-3" to={`/database/${type.id}`}>About the {type.name}</Link>}

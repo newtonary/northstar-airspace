@@ -33,16 +33,19 @@ interface Props {
   /** Shaded x ranges with a name. */
   bands?: { from: number; to: number; label?: string; color?: string }[]
   marks?: { x: number; y: number; label: string }[]
+  /** Shaded areas between a low and a high value. */
+  ranges?: { name: string; data: [number, number, number][]; color?: string; opacity?: number }[]
   /** Shown while there is nothing to draw. */
   empty?: string
 }
 
 /** Line, area and bar chart with a crosshair, hover readout and a table view. */
-export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) => String(+v.toFixed(2)), xTicks, xLabel, yLabel, label, cursor, onCursor, bands, marks, empty = 'No data to plot.' }: Props) {
+export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) => String(+v.toFixed(2)), xTicks, xLabel, yLabel, label, cursor, onCursor, bands, marks, ranges, empty = 'No data to plot.' }: Props) {
   const [ref, w] = useWidth<HTMLDivElement>()
   const [hov, setHov] = useState<number | null>(null)
   const id = useId()
-  const pts = series.flatMap((s) => s.data).filter((d) => d[1] !== null) as [number, number][]
+  const pts = series.flatMap((s) => s.data).filter((d) => Number.isFinite(d[1])) as [number, number][]
+  for (const r of ranges ?? []) for (const [a, lo, hi] of r.data) pts.push([a, lo], [a, hi])
   const [x0, x1] = x ?? [Math.min(...pts.map((d) => d[0])), Math.max(...pts.map((d) => d[0]))]
   const [y0, y1] = useMemo(() => {
     if (y) return y
@@ -51,7 +54,7 @@ export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) =>
     if (lo === hi) { lo -= 1; hi += 1 }
     const pad = (hi - lo) * 0.06
     return [lo === 0 ? 0 : lo - pad, hi + pad]
-  }, [series, y]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [series, ranges, y]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!pts.length) return <div ref={ref} className="grid place-items-center text-[14px] text-dim" style={{ height }}>{empty}</div>
   const L = 46, R = 10, T = yLabel ? 22 : 10, B = xLabel ? 38 : 24
   const W = Math.max(60, w - L - R), H = height - T - B
@@ -95,6 +98,7 @@ export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) =>
         {xLabel && <text x={L + W / 2} y={height - 4} textAnchor="middle" fontSize="12" fill="#7f96b6">{xLabel}</text>}
         {yLabel && <text x={4} y={12} fontSize="12" fill="#7f96b6">{yLabel}</text>}
         <g clipPath={`url(#${id})`}>
+          {ranges?.map((r) => r.data.length > 1 && <path key={r.name} d={'M' + r.data.map(([a, , hi]) => `${X(a).toFixed(1)} ${Y(hi).toFixed(1)}`).join('L') + 'L' + [...r.data].reverse().map(([a, lo]) => `${X(a).toFixed(1)} ${Y(lo).toFixed(1)}`).join('L') + 'Z'} fill={r.color ?? SERIES[0]} opacity={r.opacity ?? 0.2} />)}
           {series.map((s, i) => s.bars ? (
             <g key={s.name}>{s.data.map(([a, b]) => b ? <rect key={a} x={X(a) - Math.max(1.500, W / s.data.length / 2 - 1)} width={Math.max(3, W / s.data.length - 2)} y={Math.min(Y(b), Y(0))} height={Math.abs(Y(0) - Y(b))} rx="2" fill={col(s, i)} opacity={snap !== null && nearest(s.data, snap)[0] === a ? 1 : 0.8} /> : null)}</g>
           ) : (
@@ -114,6 +118,7 @@ export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) =>
         <div className="pointer-events-none absolute z-20 rounded-lg border border-line bg-[#0b1a30] px-2.5 py-1.5 text-[13px] leading-snug shadow-lg" style={{ top: T + (series.length > 1 ? 24 : 0), ...(X(snap) > w / 2 ? { right: w - X(snap) + 10 } : { left: X(snap) + 10 }) }}>
           <div className="text-dim">{xFmt(+snap.toFixed(2))}</div>
           {series.map((s) => { const n = read(s, snap); return n[1] === null && series.length > 1 ? null : <div key={s.name}>{series.length > 1 && <span className="text-mute">{s.name}: </span>}{n[1] === null ? 'n/a' : yFmt(n[1])}</div> })}
+          {ranges?.map((r) => { const n = r.data.reduce((a, b) => (Math.abs(b[0] - snap) < Math.abs(a[0] - snap) ? b : a), r.data[0]); return n && <div key={r.name}><span className="text-mute">{r.name}: </span>{yFmt(n[1])} to {yFmt(n[2])}</div> })}
         </div>
       )}
     </div>

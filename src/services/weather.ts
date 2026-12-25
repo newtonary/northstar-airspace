@@ -2,8 +2,10 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { PLACES } from '@/data/airports'
 import { getSettings } from '@/lib/settings'
 import { parseMetar, type Metar } from '@/lib/metar'
+import { fromNorway } from '@/lib/norway'
+import { fetchJson, report } from './health'
 
-/** Open-Meteo forecast API (CC BY 4.0). One request covers every location. */
+/** Forecast: Open-Meteo (CC BY 4.0) first, MET Norway (CC BY 4.0) if it fails, then the last copy saved in this browser. */
 const CUR = 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,visibility'
 const HR = 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day'
 const LV = [975, 925, 850, 700, 600, 500, 400, 300, 250]
@@ -17,34 +19,45 @@ export interface Wx {
   daily: { time: string[]; sunrise: string[]; sunset: string[] } & Record<string, number[]>
 }
 export interface WindLevel { alt: number; ws: number; wd: number; t: number }
-interface State { places: Record<string, Wx>; aloft: WindLevel[]; updated: number; error: string | null; loading: boolean }
+interface State { places: Record<string, Wx>; aloft: WindLevel[]; updated: number; source: string; aloftAt: number; error: string | null; loading: boolean }
 
-let state: State = { places: {}, aloft: [], updated: 0, error: null, loading: true }
+let state: State = { places: {}, aloft: [], updated: 0, source: '', aloftAt: 0, error: null, loading: true }
 const subs = new Set<() => void>()
 const emit = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()) }
 const KEY = 'northstar.wx'
 
-async function load() {
-  const q = (o: Record<string, string>) => 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams(o)
-  try {
-    const [a, b] = await Promise.all([
-      fetch(q({ latitude: PLACES.map((p) => p.lat).join(), longitude: PLACES.map((p) => p.lon).join(), current: CUR, hourly: HR, daily: DAY, timezone: 'America/Toronto', forecast_days: '7' }), { signal: AbortSignal.timeout(15000) }),
-      fetch(q({ latitude: '43.68', longitude: '-79.63', hourly: LV.flatMap((l) => [`wind_speed_${l}hPa`, `wind_direction_${l}hPa`, `geopotential_height_${l}hPa`, `temperature_${l}hPa`]).join(), wind_speed_unit: 'kn', forecast_days: '1', past_hours: '1', forecast_hours: '1', timezone: 'UTC' }), { signal: AbortSignal.timeout(15000) }),
-    ])
-    if (!a.ok) throw new Error(`Open-Meteo answered HTTP ${a.status}`)
-    const j = (await a.json()) as any[]
-    const places = Object.fromEntries(PLACES.map((p, i) => [p.id, { id: p.id, time: j[i].current.time, current: j[i].current, hourly: j[i].hourly, daily: j[i].daily }]))
-    let aloft = state.aloft
-    if (b.ok) {
-      const h = (await b.json()).hourly
-      const k = h.time.length - 1
-      aloft = LV.map((l) => ({ alt: h[`geopotential_height_${l}hPa`][k] / 0.3048, ws: h[`wind_speed_${l}hPa`][k], wd: h[`wind_direction_${l}hPa`][k], t: h[`temperature_${l}hPa`][k] })).filter((x) => Number.isFinite(x.alt) && x.ws !== null)
-    }
-    emit({ places, aloft, updated: Date.now() / 1000, error: null, loading: false })
-    try { localStorage.setItem(KEY, JSON.stringify({ places, aloft, updated: state.updated })) } catch { /* full */ }
-  } catch (e) {
-    emit({ error: e instanceof Error ? e.message : String(e), loading: false })
+const q = (o: Record<string, string>) => 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams(o)
+async function openMeteo() {
+  const [j, b] = await Promise.all([
+    fetchJson('open-meteo', q({ latitude: PLACES.map((p) => p.lat).join(), longitude: PLACES.map((p) => p.lon).join(), current: CUR, hourly: HR, daily: DAY, timezone: 'America/Toronto', forecast_days: '7' }), { timeout: 15000 }) as Promise<any[]>,
+    fetchJson('open-meteo', q({ latitude: '43.68', longitude: '-79.63', hourly: LV.flatMap((l) => [`wind_speed_${l}hPa`, `wind_direction_${l}hPa`, `geopotential_height_${l}hPa`, `temperature_${l}hPa`]).join(), wind_speed_unit: 'kn', forecast_days: '1', past_hours: '1', forecast_hours: '1', timezone: 'UTC' }), { timeout: 15000 }).catch(() => null),
+  ])
+  const places = Object.fromEntries(PLACES.map((p, i) => [p.id, { id: p.id, time: j[i].current.time, current: j[i].current, hourly: j[i].hourly, daily: j[i].daily }]))
+  let up = {}
+  if (b?.hourly) {
+    const h = b.hourly, k = h.time.length - 1
+    up = { aloftAt: Date.now() / 1000, aloft: LV.map((l) => ({ alt: h[`geopotential_height_${l}hPa`][k] / 0.3048, ws: h[`wind_speed_${l}hPa`][k], wd: h[`wind_direction_${l}hPa`][k], t: h[`temperature_${l}hPa`][k] })).filter((x) => Number.isFinite(x.alt) && x.ws !== null) }
   }
+  return { places, source: 'Open-Meteo', ...up }
+}
+async function norway() {
+  const all = await Promise.all(PLACES.map(async (p) => [p.id, fromNorway(p.id, await fetchJson('met-norway', `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${p.lat.toFixed(2)}&lon=${p.lon.toFixed(2)}`), p.lat, p.lon)] as const))
+  return { places: Object.fromEntries(all), source: 'MET Norway' }
+}
+async function load() {
+  let why = ''
+  for (const get of [openMeteo, norway]) {
+    try {
+      const got = await get()
+      emit({ ...got, updated: Date.now() / 1000, error: null, loading: false })
+      // Winds aloft older than six hours no longer describe the air.
+      if (Date.now() / 1000 - state.aloftAt > 6 * 3600) emit({ aloft: [] })
+      try { localStorage.setItem(KEY, JSON.stringify({ places: state.places, aloft: state.aloft, aloftAt: state.aloftAt, source: state.source, updated: state.updated })) } catch { /* full */ }
+      return
+    } catch (e) { why ||= e instanceof Error ? e.message : String(e) }
+  }
+  report('wx-cache', !!state.updated, 0, state.updated ? '' : 'nothing saved yet')
+  emit({ error: why, loading: false })
 }
 
 let started = false
@@ -53,10 +66,12 @@ function start() {
   started = true
   try {
     const c = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (c && Date.now() / 1000 - c.updated < 3 * 3600) emit({ ...c, loading: false })
+    if (c?.source && Date.now() / 1000 - c.updated < 24 * 3600) emit({ ...c, loading: false })
   } catch { /* ignore a damaged cache */ }
   if (Date.now() / 1000 - state.updated > 600) load()
   setInterval(() => { if (!document.hidden) load() }, 600_000)
+  addEventListener('online', load)
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() / 1000 - state.updated > 600) load() })
 }
 export const useWeather = () => useSyncExternalStore((f) => { subs.add(f); start(); return () => { subs.delete(f) } }, () => state)
 export const getWeather = () => state
@@ -99,18 +114,16 @@ export function readAero(m: any[], t: any[]): Record<string, Aero> {
   return out
 }
 
-async function loadAero() {
+export async function loadAero() {
   const r = (getSettings().relay || import.meta.env.VITE_RELAY_URL || '').replace(/\/$/, '')
   const snap = import.meta.env.VITE_SNAPSHOT_URL
   const tries = [
-    ...(r ? [{ name: 'aviationweather.gov', url: `${r}/aero` }] : []),
-    ...(snap ? [{ name: 'aviationweather.gov, scheduled snapshot', url: `${snap}?${Math.floor(Date.now() / 300000)}` }] : []),
+    ...(r ? [{ id: 'relay-aero' as const, name: 'aviationweather.gov', url: `${r}/aero` }] : []),
+    ...(snap ? [{ id: 'snapshot' as const, name: 'aviationweather.gov, scheduled snapshot', url: `${snap}?${Math.floor(Date.now() / 300000)}` }] : []),
   ]
   for (const s of tries) {
     try {
-      const q = await fetch(s.url, { signal: AbortSignal.timeout(9000) })
-      if (!q.ok) throw 0
-      const j = await q.json()
+      const j = await fetchJson(s.id, s.url, { timeout: 9000 })
       aero = { stations: readAero(j.metar, j.taf), source: s.name, updated: j.fetched ?? Date.now() / 1000, error: null }
       aSubs.forEach((f) => f())
       return

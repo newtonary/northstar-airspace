@@ -15,8 +15,9 @@ const SRC: [string, string, string, string][] = [
   ['adsb.lol', 'https://www.adsb.lol/', 'Aircraft positions, live and historical', 'Open Database License 1.0'],
   ['adsb.fi', 'https://adsb.fi/', 'Live positions, second source', 'Personal, non-commercial use'],
   ['Open-Meteo', 'https://open-meteo.com/', 'Forecasts, current conditions, winds aloft', 'CC BY 4.0'],
+  ['MET Norway', 'https://api.met.no/', 'Backup forecast', 'CC BY 4.0'],
   ['Aviation Weather Center (NOAA)', 'https://aviationweather.gov/', 'METAR and TAF', 'US public domain'],
-  ['Environment and Climate Change Canada', 'https://eccc-msc.github.io/open-data/msc-geomet/readme_en/', 'Weather radar', 'ECCC data licence'],
+  ['Environment and Climate Change Canada', 'https://eccc-msc.github.io/open-data/msc-geomet/readme_en/', 'Airport readings, alerts, air quality, radar', 'ECCC data licence'],
   ['OpenStreetMap and Overture Maps', 'https://www.openstreetmap.org/copyright', 'Roads, water, airports on the map', 'Open Database License 1.0'],
   ['OurAirports', 'https://ourairports.com/data/', 'Runways and frequencies', 'Public domain'],
   ['OpenAP, TU Delft', 'https://github.com/junzis/openap', 'Drag polars and engine coefficients', 'LGPL 3.0'],
@@ -48,11 +49,11 @@ export default function About() {
       <div id="data" className="scroll-mt-6 pt-9"><Panel title="Data status">
         <div className="overflow-x-auto"><table className="data"><thead><tr><th>Feed</th><th>State</th><th>Source</th><th>Updated</th></tr></thead><tbody>
           <tr><td>Aircraft</td><td className={live ? 'text-good' : 'text-est'}>{live ? 'Live' : t.mode === 'recorded' ? `Recording from ${longDate(t.day + 'T12:00Z')}` : 'Connecting'}</td><td>{t.provider}</td><td>{live ? ago(now - t.updated) : 'plays back in real time'}</td></tr>
-          <tr><td>Weather</td><td className={wx.error ? 'text-est' : 'text-good'}>{wx.error ? 'Not reachable' : wx.loading ? 'Loading' : 'Live'}</td><td>Open-Meteo</td><td>{wx.updated ? ago(now - wx.updated) : 'n/a'}</td></tr>
+          <tr><td>Weather</td><td className={wx.error ? 'text-est' : 'text-good'}>{wx.error ? 'Not reachable' : wx.loading ? 'Loading' : 'Live'}</td><td>{wx.source || 'Open-Meteo'}</td><td>{wx.updated ? ago(now - wx.updated) : 'n/a'}</td></tr>
           <tr><td>METAR and TAF</td><td className={aero.error ? 'text-est' : 'text-good'}>{aero.error ? 'Not reachable' : aero.updated ? 'Available' : 'Loading'}</td><td>{aero.source || 'aviationweather.gov'}</td><td>{aero.updated ? ago(now - aero.updated) : 'n/a'}</td></tr>
           <tr><td>Recorded days</td><td className="text-good">Included</td><td>adsb.lol archive</td><td>{DAYS.join(', ')}</td></tr>
         </tbody></table></div>
-        <button className="btn mt-4" onClick={() => { reconnect(); reloadWeather() }}>Try the live feeds again</button>
+        <div className="mt-4 flex flex-wrap items-center gap-4"><button className="btn" onClick={() => { reconnect(); reloadWeather() }}>Try the live feeds again</button><To to="/status">See every source and its backup</To></div>
       </Panel></div>
       <div id="settings" className="scroll-mt-6 pt-5"><Panel title="Settings">
         <div className="grid gap-8 lg:grid-cols-2">
