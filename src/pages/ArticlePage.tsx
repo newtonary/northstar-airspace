@@ -2,8 +2,9 @@ import { Suspense, useEffect, type MouseEvent } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowRight, Printer } from 'lucide-react'
 import 'katex/dist/katex.min.css'
-import { ARTICLES, article, articlePath } from '@/data/articles'
+import { ARTICLES, article, articlePath, subjectOf } from '@/data/articles'
 import { hasPhoto, Page, Photo } from '@/components/ui'
+import { Cover } from '@/components/Cover'
 import { loadDoc } from '@/lib/md'
 import { useAsync } from '@/services/archive'
 import { asset } from '@/lib/format'
@@ -26,10 +27,11 @@ export default function ArticlePage({ hub = false }: { hub?: boolean }) {
   const heads = doc?.toc.filter((t) => t.depth === 2) ?? []
   return (
     <Page title={a.title} deck={a.deck} actions={<button className="btn" onClick={() => print()}><Printer size={16} />Print or save as PDF</button>}>
-      <p className="-mt-3 mb-6 text-[14px] text-dim">{a.topic}{doc && `, ${doc.minutes} minute read`}</p>
+      <p className="-mt-3 mb-6 text-[14px] text-dim"><Link className="link" to={`/articles?subject=${a.subject}`}>{subjectOf(a).label}</Link>{doc && `, ${doc.minutes} minute read`}</p>
       <div className="grid gap-10 xl:grid-cols-[1fr_230px]">
         <article className="prose" onClick={click}>
           {a.photo && hasPhoto(a.photo) && <Photo id={a.photo} alt={a.title} ratio="21/9" className="mb-8 font-sans" />}
+          {!a.photo && <Cover slug={a.slug} className="wide mb-8 aspect-[21/9] rounded-xl" />}
           {error && <p>{error}</p>}
           {doc?.blocks.map((b, i) => {
             if (b.kind === 'html') return <div key={i} className="contents prose-part" dangerouslySetInnerHTML={{ __html: b.html }} />
