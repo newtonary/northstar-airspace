@@ -13,6 +13,11 @@ By **Ata Ul Haye Ahmad**, Mechanical Engineering student at McMaster University.
 - **Filters** for helicopters, military, cargo (with a list of operators), business, light and passenger aircraft, altitude, speed, airline, type, phase and emergency codes.
 - **Aircraft details**: usual route, progress along it, trip fuel and CO2 estimates, and live physics.
 - **45 aircraft symbols** drawn from real spans, sweeps and engine counts, flat and in 3D (`src/lib/planform.ts`).
+- **Photo of the exact aircraft** by registration, with the photographer credited. If nobody has published one, a photo of the type, labelled as such.
+- **Safety tab** on every aircraft: how far it could glide in the wind it is in, drawn on the map, with the airports inside and their runway lengths.
+- **Emergency replay** in 3D: eight real emergency codes from a recorded day, with synced charts.
+- **Hazard areas** worldwide (SIGMETs) on the map: thunderstorms, turbulence, icing, volcanic ash.
+- **What Is Overhead** shows the sky above a place and where to look. **Watchlist** tells you when a chosen aircraft appears.
 - **Emergencies and squawk codes**: live 7500, 7600 and 7700 list, a code reader, and everything found in a full recorded day.
 - **Northstar Wire**: a side bar that mixes events worked out from the map with posts by aviation accounts on Bluesky.
 - **Weather Centre** with forecasts, winds aloft, and METAR and TAF decoding.
@@ -20,7 +25,7 @@ By **Ata Ul Haye Ahmad**, Mechanical Engineering student at McMaster University.
 - **Holding, fuel and performance** tools, and a point-mass **flight simulator**.
 - **Airports**: runways to scale, comparison, history, example procedures, and a document library with a PDF viewer.
 - **World airports**: the 50 busiest, each with runways to scale, approach systems, fuel, engineering, landmarks and sources. `scripts/build_hubs.py` rebuilds the runway data from OurAirports. **How Airports Work** has five calculators.
-- **22 articles in six subjects and 5 long pages** with equations, references and interactive figures. Partial differential equations have their own section, led by a fuel burn article that solves a transport, a probability and an optimal-altitude equation in the browser. Another article runs a lattice Boltzmann wind tunnel that runs in the browser.
+- **27 articles in seven subjects and 5 long pages** with equations, references and interactive figures. Partial differential equations have their own section, led by a fuel burn article that solves a transport, a probability and an optimal-altitude equation in the browser. Another article runs a lattice Boltzmann wind tunnel that runs in the browser.
 - **Winter Mode** and **Motion** switches. Motion starts off if the device asks for reduced motion.
 
 Reported values carry a blue diamond and estimated values an amber ring, everywhere on the site.
@@ -30,40 +35,24 @@ Reported values carry a blue diamond and estimated values an amber ring, everywh
 - **Flight Analytics** works in the browser on the recorded days: runway use through the day, landing spacing, approach corridor bands for height, speed and energy, a ranking of unusual arrivals with replay links, approach-quality checks, winds measured by aircraft, and a 30-day wind rose and runway usability from official station readings.
 - **The whole world** tab counts a full day from 55,458 aircraft: traffic by hour, altitude, type, airline and cargo operator.
 - **3D map**: heights are drawn larger than life, 5 times near the ground and more on the globe. There is a follow camera, an orbit, and every path of a recorded GTHA day with a time-lapse. The WebGL2 layers are `src/components/Fleet.tsx` (all aircraft in a few instanced draws) and `Flights3D.tsx`.
-- **Links** open a view: `/?at=51.5,-0.2,10` (latitude, longitude, zoom), `/?view=2d`, `/?show=cargo,military`, `/?show=emergency`, `/?sel=<hex>`, `/?paths=1`, `/?day=2026-12-22&t=4862` (seconds after 00:00 UTC).
+- **Links** open a view: `/?at=51.5,-0.2,10` (latitude, longitude, zoom), `/?view=2d`, `/?show=cargo,military`, `/?show=emergency`, `/?sel=<hex>`, `/?paths=1`, `/?hazards=1`, `/?day=2026-12-22&t=4862` (seconds after 00:00 UTC).
 
 ### When a source fails
 
-| Data | Main source | Backups |
-| --- | --- | --- |
-| Aircraft near the map centre | adsb.lol through the relay, every 30 s | the relay's last good copy (90 s), then labelled recorded days |
-| Aircraft worldwide | adsb.lol through the relay, every 5 to 15 min | the relay's last good copy (15 to 45 min), then a recorded day worldwide |
-| Base map | OpenFreeMap | GTHA map file in this repository and Natural Earth land |
-| Forecast | Open-Meteo | MET Norway, then the last forecast saved in the browser (up to a day old, with its age) |
-| Airport readings | Environment and Climate Change Canada stations, every 3 min | METAR through the relay, then a scheduled snapshot |
-| Warnings, air quality | Environment and Climate Change Canada | none |
-| The site itself | GitHub Pages | a service worker keeps opened pages and recorded days for offline use |
+The design target is a factor of safety of five: each important feed has at least five layers, and one working layer is enough. Layers on the same network can fail together, so the site also counts separate networks.
 
-Dropped requests are retried once. Three failures in a row rest a source for 30 s, then longer. The **Data Health** page shows the state of each one. MET Norway has no gusts, visibility or winds aloft, so those read n/a while it is in use.
+| Data | Layers, in order |
+| --- | --- |
+| Aircraft | adsb.lol through the relay around the map, the relay's worldwide lists, the relay's last good answer, a worldwide copy saved on GitHub by a scheduled job, recorded days |
+| Forecast | Open-Meteo, MET Norway, Environment Canada city forecasts, a copy on GitHub, the last forecast saved in the browser |
+| Airport observations | Environment Canada stations, METAR through the relay, the scheduled copy by three separate routes, the browser's copy |
+| Warnings and hazard areas | the official source, the scheduled copy by three routes, the browser's copy |
+| Aircraft photos | Planespotters by registration, by hex address, Wikimedia Commons, a photo of the type, our drawing |
+| Usual routes | five hosts and copies of the public route list |
+| Base map | OpenFreeMap, saved tiles, the GTHA map in this repository, Natural Earth land, plain background |
+| The site itself | GitHub Pages, then a service worker for pages already opened |
 
-## Run it
-
-Node 22 or newer.
-
-```bash
-npm install
-npm run dev        # http://localhost:5173
-npm test           # unit tests
-npm run build      # type check, bundle, one HTML file per route
-npm run preview
-```
-
-## Put it on GitHub Pages
-
-1. In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
-2. Push to `main`, or run **Deploy** from the Actions tab. The workflow tests, builds with the right base path and publishes.
-
-`BASE_PATH` is set from the repository name. For a custom domain, set it to `/` in `.github/workflows/deploy.yml`. Every route gets its own `index.html`, so links to inner pages work.
+Dropped requests are retried once. Three failures in a row rest a source for 30 s, then longer. **Data Health** shows every layer and has a **failure drill** that switches layers off in your own browser, so you can watch the next one take over. Copies always show their age. What the layers cannot remove: almost every live position on the site begins at adsb.lol, so if that network stops, the newest thing to show is a copy.
 
 ## Live data
 
@@ -113,6 +102,8 @@ React, TypeScript, Vite, Tailwind CSS, MapLibre GL, PMTiles, KaTeX, PDF.js and L
 - Worldwide coverage follows the volunteers: dense over North America and Europe, thin over oceans, Africa, Russia and China. Between worldwide updates, positions are carried forward from the last speed and track.
 - Routes are the usual ones for a flight number, from a community list. They are not filed plans, and are hidden when they do not fit the aircraft's position.
 - Military aircraft appear only when they transmit. Cargo means an all-cargo airline or a freighter type, not belly freight.
+- Glide range is a model with typical glide ratios and forecast wind. It ignores terrain and the turn, and is not guidance.
+- Exact-aircraft photos depend on volunteers having published one. A watchlist only works while a page of the site is open.
 - An emergency code is what a transponder sent, not a confirmed event.
 - Aircraft mass is unknown, so fuel, thrust and lift coefficient are estimates.
 - Procedures on the site are drawn as examples. Official plates are linked, because NAV CANADA's terms do not allow copies here.

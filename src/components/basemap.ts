@@ -1,5 +1,6 @@
 import type * as ml from 'maplibre-gl'
 import { asset } from '@/lib/format'
+import { drilled, fetchJson, report } from '@/services/health'
 
 type Exp = any
 const z = (...s: number[]): Exp => ['interpolate', ['exponential', 1.5], ['zoom'], ...s]
@@ -13,8 +14,9 @@ const box = (w: number, s: number, e: number, n: number): GeoJSON.Polygon => ({ 
 export interface Base { tiles: string[] | null; attribution: string }
 let asked: Promise<Base> | null = null
 export function basemap(): Promise<Base> {
-  asked ??= fetch('https://tiles.openfreemap.org/planet', { signal: AbortSignal.timeout(6000) }).then((r) => { if (!r.ok) throw 0; return r.json() }).then((j): Base => ({ tiles: j.tiles, attribution: j.attribution }))
-    .catch((): Base => { asked = null; return { tiles: null, attribution: '' } })
+  if (drilled('tiles')) return Promise.resolve({ tiles: null, attribution: '' })
+  asked ??= fetchJson('tiles', 'https://tiles.openfreemap.org/planet', { timeout: 6000 }).then((j): Base => ({ tiles: j.tiles, attribution: j.attribution }))
+    .catch((): Base => { asked = null; report('gta-map', true); report('land', true); return { tiles: null, attribution: '' } })
   return asked
 }
 

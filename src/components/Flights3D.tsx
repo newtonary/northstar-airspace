@@ -114,16 +114,18 @@ export function Camera({ three, follow, orbit, stop }: { three: boolean; follow:
       const a = st.current.follow
       if (!a) { if (orbit && motion && !map.isMoving()) map.jumpTo({ bearing: map.getBearing() + dt * 2.5 }); return }
       const p = positionAt(a, simNow(), motion), k = motion ? Math.min(1, (n - begun) / 1400) : 1, s = k * k * (3 - 2 * k)
-      if (zoom === null) {
+      if (zoom === null || (Number.isFinite(zoom) && motion && three && k === 1)) {
         // Close enough to see the aircraft, far enough that its raised height still fits on screen.
         const room = map.getContainer().clientHeight * 0.3, up = Math.max(1500, a.alt) * 5 * 0.3048 / (40075016.7 * Math.cos((a.lat * Math.PI) / 180)) * Math.sin((70 * Math.PI) / 180)
-        zoom = three ? Math.max(8.4, Math.min(12.6, Math.log2(room / (512 * up)))) : Math.max(from.z, 10.5)
+        const want = three ? Math.max(6.9, Math.min(12.6, Math.log2(room / (512 * up)))) : Math.max(from.z, 10.5)
+        // Climbing or descending, the camera eases back or closer to keep the aircraft in frame.
+        zoom = zoom === null ? want : zoom + (want - zoom) * Math.min(1, dt * 0.35)
       }
       let d = ((p.trk - brg + 540) % 360) - 180
       brg += d * (motion ? Math.min(1, dt * 1.2) : 1)
       map.jumpTo({
         center: [from.c.lng + (((p.lon - from.c.lng + 540) % 360) - 180) * s, from.c.lat + (p.lat - from.c.lat) * s],
-        ...(Number.isFinite(zoom) && k < 1 ? { zoom: from.z + (zoom - from.z) * s } : !motion && Number.isFinite(zoom) && begun ? { zoom } : {}),
+        ...(Number.isFinite(zoom) && (k < 1 || (motion && three)) ? { zoom: from.z + (zoom! - from.z) * s } : !motion && Number.isFinite(zoom) && begun ? { zoom } : {}),
         ...(three ? { pitch: k < 1 ? from.p + (70 - from.p) * s : map.getPitch(), bearing: brg } : {}),
       })
       if (!motion) { zoom = NaN; begun = 0 }

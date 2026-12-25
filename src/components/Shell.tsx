@@ -8,6 +8,7 @@ import { HUBS, hubPath } from '@/data/hubs'
 import { setSettings, useSettings } from '@/lib/settings'
 import { useTraffic } from '@/services/traffic'
 import { Clock } from './Clock'
+import { Notices } from './Notices'
 import { NightScene, Skyline, Snow, Star } from './Sky'
 
 function Switch({ on, set, label, icon: Icon }: { on: boolean; set: (v: boolean) => void; label: string; icon: typeof Wind }) {
@@ -122,11 +123,11 @@ function SearchBox() {
 
 function FeedBadge() {
   const t = useTraffic()
-  const live = t.mode === 'live' && t.status === 'ok'
+  const live = t.mode === 'live' && t.status === 'ok' && !t.copyOf
   return (
     <NavLink to="/status" className="btn !min-h-[32px] shrink-0 text-[13px]" title={t.message}>
       {live ? <span className="live-dot" /> : <span className="h-2 w-2 rounded-full bg-est" />}
-      {live ? 'Live' : t.mode === 'recorded' ? <>Recorded<span className="-ml-[3px] hidden sm:inline"> traffic</span></> : 'Connecting'}
+      {live ? 'Live' : t.copyOf ? 'Saved copy' : t.mode === 'recorded' ? <>Recorded<span className="-ml-[3px] hidden sm:inline"> traffic</span></> : 'Connecting'}
     </NavLink>
   )
 }
@@ -161,6 +162,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {!map && <Footer />}
           </div>
         </main>
+        <Notices />
       </div>
     </div>
   )

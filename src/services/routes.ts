@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
+import { drilled, fetchJson, firstOf, report, type SourceId } from './health'
 import { asset } from '@/lib/format'
 import { angDiff, bearing, distNm } from '@/lib/geo'
 import type { Aircraft } from './traffic'
 
 /** World airports: OurAirports (public domain). */
-export interface Field { icao: string; iata: string; name: string; city: string; country: string; lat: number; lon: number; elev: number; size: 0 | 1 | 2 }
+export interface Field { icao: string; iata: string; name: string; city: string; country: string; lat: number; lon: number; elev: number; size: 0 | 1 | 2; /** Longest runway in feet; negative when none is paved, 0 when unknown. */ rwy: number }
 let fields: Promise<Map<string, Field>> | null = null
 export function airports() {
-  fields ??= fetch(asset('world/airports.json')).then((r) => { if (!r.ok) throw new Error('missing'); return r.json() }).then((j: any[][]) => new Map(j.map(([icao, iata, name, city, country, lat, lon, elev, size]) => [icao, { icao, iata, name, city, country, lat, lon, elev, size } as Field])))
+  fields ??= fetch(asset('world/airports.json')).then((r) => { if (!r.ok) throw new Error('missing'); return r.json() }).then((j: any[][]) => new Map(j.map(([icao, iata, name, city, country, lat, lon, elev, size, rwy]) => [icao, { icao, iata, name, city, country, lat, lon, elev, size, rwy: rwy ?? 0 } as Field])))
   fields.catch(() => { fields = null })
   return fields
 }
@@ -27,10 +28,17 @@ export function useLoad<T>(f: () => Promise<T>, key = ''): T | null {
  * Usual routes by flight number, from the community list kept for Virtual Radar Server (CC0). An aircraft does not transmit its
  * destination, so this is what the flight number normally does, and it is checked against where the aircraft actually is.
  */
-const LIST = 'https://raw.githubusercontent.com/vradarserver/standing-data/main/routes/schema-01'
+const LISTS: [SourceId, string][] = [
+  ['routes', 'https://raw.githubusercontent.com/vradarserver/standing-data/main/routes/schema-01'],
+  ['routes-api', 'https://api.github.com/repos/vradarserver/standing-data/contents/routes/schema-01'],
+  ['routes-cdn', 'https://cdn.jsdelivr.net/gh/vradarserver/standing-data@main/routes/schema-01'],
+]
 const files = new Map<string, Promise<string | null>>()
 const file = (path: string) => {
-  if (!files.has(path)) { const p = fetch(`${LIST}/${path}`, { signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.text() : r.status === 404 ? null : Promise.reject(new Error(String(r.status))))); p.catch(() => files.delete(path)); files.set(path, p) }
+  if (!files.has(path)) { const p = firstOf(LISTS.map(([id, base]) => ({ id, get: async () => {
+    const t0 = performance.now()
+    try { const r = await fetch(`${base}/${path}`, { signal: AbortSignal.timeout(12000), ...(id === 'routes-api' && { headers: { Accept: 'application/vnd.github.raw+json' } }) }), none = r.status === 404; if (!r.ok && !none) throw new Error(`answered HTTP ${r.status}`); report(id, true, performance.now() - t0); return { text: none ? null : await r.text() } } catch (e) { report(id, false, 0, e instanceof Error ? e.message : ''); throw e }
+  } }))).then((x) => x.text); p.catch(() => files.delete(path)); files.set(path, p) }
   return files.get(path)!
 }
 /** Callsigns drop leading zeros before they are looked up. */
@@ -56,11 +64,17 @@ export function matchLeg(stops: Field[], a: { lat: number; lon: number; trk: num
   }
   return best?.r ?? null
 }
+const KEPT = 'northstar.routes'
+const kept = (): Record<string, string[]> => { try { return JSON.parse(localStorage.getItem(KEPT) ?? '{}') } catch { return {} } }
 export async function routeStops(cs: string): Promise<Field[] | null> {
   const n = normal(cs)
   if (!n) return null
-  const dir = `${n.code[0]}/${n.code}`, csv = (await file(`${dir}-all.csv`)) ?? (await file(`${dir}-${n.num[0]}.csv`)), codes = csv && readRoute(csv, n.code + n.num)
+  const dir = `${n.code[0]}/${n.code}`, name = n.code + n.num
+  const codes = await (async () => { const csv = (await file(`${dir}-all.csv`)) ?? (await file(`${dir}-${n.num[0]}.csv`)); return csv && readRoute(csv, name) })()
+    .catch(async () => { const j = await fetchJson('routes-lol', `https://vrs-standing-data.adsb.lol/routes/${n.code.slice(0, 2)}/${name}.json`); return String(j.airport_codes).split('-').filter((c) => /^[A-Z0-9]{4}$/.test(c)) })
+    .catch((e) => { const old = kept()[name]; if (!old || drilled('routes-saved')) throw e; report('routes-saved', true); return old })
   if (!codes) return null
+  try { const k = kept(); delete k[name]; localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries([...Object.entries(k), [name, codes]].slice(-200)))) } catch { /* storage is off or full */ }
   const all = await airports(), stops = codes.map((c) => all.get(c)).filter((x): x is Field => !!x)
   return stops.length > 1 && stops.length === codes.length ? stops : null
 }

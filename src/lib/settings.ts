@@ -13,11 +13,13 @@ export interface Settings {
   tint: 'flow' | 'altitude' | 'role'
   /** The live bar beside the map, open or folded away. */
   dock: boolean
+  /** Notices about new emergency codes, on any page. */
+  alerts: boolean
 }
 
 const KEY = 'northstar.settings'
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-const defaults: Settings = { winter: true, motion: !reduced, relay: '', overlays: {}, flat: false, tint: 'flow', dock: true }
+const defaults: Settings = { winter: true, motion: !reduced, relay: '', overlays: {}, flat: false, tint: 'flow', dock: true, alerts: true }
 
 function load(): Settings {
   try {

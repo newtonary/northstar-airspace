@@ -126,6 +126,10 @@ var ROUTES = {
   "/world": { ttl: 300, keep: 900, load: lol("/type/" + TYPES.filter(airline).join()) },
   "/world/other": { ttl: 900, keep: 2700, load: lol("/type/" + TYPES.filter((c) => !airline(c)).join()) },
   "/mil": { ttl: 900, keep: 2700, load: lol("/mil") },
+  "/sigmet": { ttl: 600, keep: 7200, load: async () => {
+    const [isigmet, airsigmet] = await Promise.all([json(`${AWC}/isigmet?format=json`), json(`${AWC}/airsigmet?format=json`)]);
+    return JSON.stringify({ isigmet, airsigmet, fetched: Math.floor(Date.now() / 1e3) });
+  } },
   "/aero": { ttl: 300, keep: 7200, load: async () => {
     const [metar, taf] = await Promise.all([json(`${AWC}/metar?ids=${IDS}&format=json`), json(`${AWC}/taf?ids=${IDS}&format=json`)]);
     return JSON.stringify({ metar, taf, fetched: Math.floor(Date.now() / 1e3) });
@@ -147,16 +151,16 @@ var index_default = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), found = pick(url), route = found?.route;
     const origin = allowed(req.headers.get("Origin"), env.ALLOWED_ORIGINS ?? ORIGINS);
-    const cors = { Vary: "Origin", ...origin && { "Access-Control-Allow-Origin": origin } };
+    const cors = { Vary: "Origin", ...origin && { "Access-Control-Allow-Origin": origin, "Access-Control-Expose-Headers": "X-Stale" } };
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "Access-Control-Allow-Methods": "GET", "Access-Control-Max-Age": "86400" } });
-    if (req.method !== "GET" || !found || !route) return Response.json({ error: "Use GET /aircraft, /world, /world/other, /mil or /aero" }, { status: 404, headers: cors });
+    if (req.method !== "GET" || !found || !route) return Response.json({ error: "Use GET /aircraft, /world, /world/other, /mil, /sigmet or /aero" }, { status: 404, headers: cors });
     if (req.headers.get("Origin") && !origin) return Response.json({ error: "Origin not allowed" }, { status: 403, headers: cors });
     const cache = globalThis.caches?.default;
     const key = new Request(url.origin + found.key);
     const spare = new Request(`${url.origin}${found.key}/last-good`);
     const hit = await cache?.match(key);
     if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), ...cors } });
-    const rest = new Request(url.origin + "/resting"), feed = found.key !== "/aero";
+    const rest = new Request(url.origin + "/resting"), feed = !["/aero", "/sigmet"].includes(found.key);
     try {
       if (feed && await cache?.match(rest)) throw new Error("adsb.lol asked for a pause");
       const body = await route.load(env);

@@ -1,4 +1,4 @@
-import { fetchJson, report, wakeAll } from './health'
+import { copy, drilled, fetchJson, onDrill, report, wakeAll } from './health'
 import { useSyncExternalStore } from 'react'
 import { angDiff, bearing, clamp, distNm, lerp, lerpAngle, project } from '@/lib/geo'
 import { unpack, type PackedFlight } from '@/lib/codec'
@@ -37,8 +37,8 @@ export interface Aircraft extends Pt {
   alert: boolean
   owner?: string
   year?: string
-  /** Where it came from: the feed around the map centre, the slower worldwide feed, or a recording. */
-  from: 'near' | 'world' | 'day' | 'archive'
+  /** Where it came from: the feed around the map centre, the slower worldwide feed, a saved copy of it, or a recording. */
+  from: 'near' | 'world' | 'copy' | 'day' | 'archive'
 }
 export const identify = (hex: string, cs: string, type: string, category = '', squawk = '', flag = false) => ({ ...look(type, category), cargo: isCargo(cs, type), mil: isMilitary(hex, type, flag), alert: EMERGENCY.has(squawk) })
 
@@ -55,6 +55,8 @@ export interface TrafficState {
   t: number
   updated: number
   provider: string
+  /** Set while live positions come from the copy on GitHub: the time they were true. */
+  copyOf: number
   message: string
   speed: number
   playing: boolean
@@ -68,8 +70,8 @@ const TRAIL_S = 900
 /** Days with a worldwide recording. */
 export const WORLD_DAYS = ['2026-12-22']
 /** How long an aircraft may go unreported before it is dropped, and how far it is moved along its last track. The worldwide feed comes every three minutes. */
-const LIFE = { near: 105, world: 780, day: 90, archive: 900 }
-const AHEAD = { near: 40, world: 300, day: 25, archive: 0 }
+const LIFE = { near: 105, world: 780, copy: 3600, day: 90, archive: 900 }
+const AHEAD = { near: 40, world: 300, copy: 0, day: 25, archive: 0 }
 export const isHome = (lat: number, lon: number) => Math.abs(lat - HOME.lat) < 1.1 && Math.abs(lon - HOME.lon) < 1.5
 
 /** Rough intent from altitude, vertical rate and motion toward or away from each airport. An inference, not a flight plan. */
@@ -98,7 +100,7 @@ export function inferFlow(p: Pt): Aircraft['flow'] {
 const nearest = (p: Pt, max: number) => AIRPORTS.find((a) => distNm(p.lat, p.lon, a.lat, a.lon) < max)?.icao
 
 /** adsb.lol serves the readsb "v2" JSON shape. */
-export function parseV2(j: any, from: 'near' | 'world' = 'near'): { now: number; list: Aircraft[] } {
+export function parseV2(j: any, from: 'near' | 'world' | 'copy' = 'near'): { now: number; list: Aircraft[] } {
   const now = (j.now ?? Date.now()) / (j.now > 1e11 || !j.now ? 1000 : 1)
   const num = (v: unknown) => (typeof v === 'number' ? v : undefined)
   const list = (j.ac ?? j.aircraft ?? []).flatMap((a: any): Aircraft[] => {
@@ -121,7 +123,7 @@ const relay = () => (getSettings().relay || import.meta.env.VITE_RELAY_URL || ''
 
 const blank = { status: 'off' as const, updated: 0, message: '' }
 let state: TrafficState = {
-  mode: 'live', status: 'connecting', aircraft: [], fleet: [], world: blank, t: Date.now() / 1000, updated: 0, provider: '', message: 'Connecting to the live feed', speed: 1, playing: true, day: DAYS[0],
+  mode: 'live', status: 'connecting', aircraft: [], fleet: [], world: blank, t: Date.now() / 1000, updated: 0, provider: '', copyOf: 0, message: 'Connecting to the live feed', speed: 1, playing: true, day: DAYS[0],
 }
 const subs = new Set<() => void>()
 const emit = (p: Partial<TrafficState>) => { state = { ...state, ...p, ...(p.fleet && { aircraft: p.fleet.filter((a) => isHome(a.lat, a.lon)) }) }; subs.forEach((f) => f()) }
@@ -152,7 +154,7 @@ async function poll() {
     if (state.mode !== 'live') return
     misses = 0
     ingest(now, list)
-    emit({ status: 'ok', provider: 'adsb.lol', updated: now, t: now, message: 'Live from adsb.lol' })
+    emit({ status: 'ok', provider: 'adsb.lol', copyOf: 0, updated: now, t: now, message: 'Live from adsb.lol' })
     timer = setTimeout(poll, p === '/aircraft' ? POLL_MS : 30000)
     return
   } catch { /* handled below */ }
@@ -160,7 +162,10 @@ async function poll() {
   if (state.mode !== 'live') return
   // Old positions must not linger as if they were current.
   prune(Date.now() / 1000)
-  // Nothing answered: show real recorded traffic instead, clearly labelled, and keep the map useful.
+  // Nothing answered: use the copy that a scheduled job saves on GitHub, if it is recent.
+  if (state.world.status !== 'connecting' && state.world.status !== 'ok' && await useCopy()) { timer = setTimeout(poll, 60000); return }
+  if (state.mode !== 'live') return
+  // Failing that, show real recorded traffic instead, clearly labelled, and keep the map useful.
   if (!hist.size && !chosen && state.world.status !== 'connecting') {
     startRecorded(DAYS[0], relay() ? 'The live feed did not answer, so this is recorded traffic.' : 'The live feed is not connected, so this is recorded traffic.')
     return
@@ -170,6 +175,23 @@ async function poll() {
   else emit({ status: 'down', message: 'The live feed is not answering. Trying again' })
   timer = setTimeout(poll, state.world.status === 'connecting' ? 4000 : Math.min(60000, POLL_MS * 2 ** Math.min(misses, 4)))
 }
+
+let copied = 0
+/** Aircraft from the saved copy stay where they were reported, because minutes-old speeds cannot be trusted to move them. */
+async function useCopy() {
+  if (Date.now() - copied < 240_000 && state.copyOf) return true
+  try {
+    const j = await copy('fleet-snap', 'fleet')
+    if (Date.now() / 1000 - j.now > LIFE.copy) throw new Error('the copy is too old')
+    if (state.mode !== 'live' || state.world.status === 'ok') return false
+    ingest(j.now, fromCopy(j))
+    copied = Date.now()
+    emit({ status: 'ok', provider: 'adsb.lol, saved copy', copyOf: j.now, updated: j.now, t: Date.now() / 1000, message: 'The live feed is not answering. Showing the last saved copy of the world' })
+    return true
+  } catch { if (state.copyOf) emit({ copyOf: 0 }); return false }
+}
+/** Rows written by scripts/snapshot.mjs. */
+export const fromCopy = (j: { now: number; ac: any[][] }) => parseV2({ now: j.now, ac: j.ac.map(([hex, flight, r, t, lat, lon, alt, gs, track, baro_rate, mil, squawk, category, at]) => ({ hex, flight, r, t, lat, lon, alt_baro: alt === -1 ? 'ground' : alt, gs, track, baro_rate, dbFlags: mil, squawk: squawk || undefined, category, seen_pos: j.now - at })) }, 'copy').list
 
 const WORLD = [['/world', 300], ['/world/other', 900], ['/mil', 900]] as const
 const due: Record<string, number> = {}
@@ -184,10 +206,11 @@ async function pollWorld() {
       if (state.mode !== 'live') return
       due[p] = Date.now() + every * 1000
       ingest(now, list)
+      if (state.copyOf) emit({ copyOf: 0, status: 'connecting' })
       emit({ world: { status: 'ok', updated: p === '/world' ? now : state.world.updated || now, message: '' }, ...(state.status !== 'ok' && { status: 'ok', provider: 'adsb.lol', updated: now, t: Date.now() / 1000, message: 'Live from adsb.lol' }) })
     } catch (e) {
       due[p] = Date.now() + 60000
-      if (state.mode === 'live' && p === '/world') emit({ world: { status: state.world.updated > Date.now() / 1000 - LIFE.world ? 'ok' : 'down', updated: state.world.updated, message: e instanceof Error ? e.message : '' } })
+      if (state.mode === 'live' && p === '/world') emit({ world: { status: !drilled('relay-world') && state.world.updated > Date.now() / 1000 - LIFE.world ? 'ok' : 'down', updated: state.world.updated, message: e instanceof Error ? e.message : '' } })
       if (p === '/world') break
     }
   }
@@ -221,6 +244,7 @@ let day0 = 0
 
 export function loadHour(day: string, h: number) {
   const k = `${day}/h${String(h).padStart(2, '0')}`
+  if (drilled('archive')) return Promise.reject(new Error('switched off for a drill'))
   if (!hours.has(k)) {
     const d0 = Date.parse(day + 'T00:00:00Z') / 1000
     const p = fetch(asset(`archive/${k}.json`)).then((r) => { if (!r.ok) throw new Error('missing hour'); return r.json() }).then((j: PackedFlight[]) => j.map((f) => unpack(f, d0)))
@@ -241,17 +265,17 @@ export function startRecorded(day = state.day, message = 'Recorded traffic', at?
   const sod = at ?? 19.5 * 3600 // mid-afternoon in Toronto, when the airports are busy
   anchor = { real: Date.now() / 1000, sim: day0 + sod }
   loadedKey = ''; loaded = []; globe = []; globeKey = ''
-  emit({ mode: 'recorded', status: 'connecting', day, message, provider: 'adsb.lol archive', t: day0 + sod, fleet: [], world: WORLD_DAYS.includes(day) ? { ...blank, status: 'connecting' } : blank })
+  emit({ mode: 'recorded', status: 'connecting', copyOf: 0, day, message, provider: 'adsb.lol archive', t: day0 + sod, fleet: [], world: WORLD_DAYS.includes(day) ? { ...blank, status: 'connecting' } : blank })
   tick()
 }
 
 export function startLive() {
   wakeAll()
-  chosen = true; misses = 0
+  chosen = true; misses = 0; copied = 0
   clearTimeout(timer)
   hist.clear(); globe = []; globeKey = ''
   for (const k of Object.keys(due)) delete due[k]
-  emit({ mode: 'live', status: 'connecting', fleet: [], world: { ...blank, status: relay() ? 'connecting' : 'off' }, message: 'Connecting to the live feed', t: Date.now() / 1000 })
+  emit({ mode: 'live', status: 'connecting', copyOf: 0, fleet: [], world: { ...blank, status: relay() ? 'connecting' : 'off' }, message: 'Connecting to the live feed', t: Date.now() / 1000 })
   poll(); pollWorld()
 }
 
@@ -315,6 +339,7 @@ let codes: SquawkEvent[] = []
 const worldHours = new Map<string, Promise<Replay[]>>()
 function loadWorld(day: string, h: number) {
   const k = `${day}/h${String(h).padStart(2, '0')}`
+  if (drilled('archive')) return Promise.reject(new Error('switched off for a drill'))
   if (!worldHours.has(k)) {
     // Two hours are plenty to keep: each is about ten thousand paths.
     for (const old of [...worldHours.keys()].slice(0, -2)) worldHours.delete(old)
@@ -331,6 +356,10 @@ function loadWorld(day: string, h: number) {
   }
   return worldHours.get(k)!
 }
+
+/** One recorded track in full detail, which takes the place of the coarse one during an emergency replay. */
+let fine: (Flight & { alerts: { code: string; t0: number; t1: number }[] }) | null = null
+export const setFine = (f: typeof fine) => { fine = f; if (state.mode === 'recorded') tick() }
 
 async function tick() {
   clearTimeout(timer)
@@ -365,6 +394,10 @@ async function tick() {
     if (t - a.t > 90) continue
     list.push({ ...a, ...identify(f.hex, f.cs, f.type), from: 'day', hex: f.hex, cs: f.cs, reg: f.reg, type: f.type, trail: p.slice(0, i).filter((q) => q.t > t - TRAIL_S), flow: inferFlow(a), next: p[i] } as Aircraft & { next?: Pt })
   }
+  if (fine && t >= fine.pts[0].t && t <= fine.pts.at(-1)!.t) {
+    const p = fine.pts, i = Math.max(1, p.findIndex((q) => q.t > t)), a = p[i - 1], c = fine.alerts.find((x) => t >= x.t0 && t <= x.t1)
+    list.push({ ...a, ...identify(fine.hex, fine.cs, fine.type), from: 'day', hex: fine.hex, cs: fine.cs, reg: fine.reg, type: fine.type, trail: p.slice(0, i), flow: inferFlow(a), next: p[i], fine: true, alert: !!c, squawk: c?.code } as Aircraft & { next?: Pt })
+  }
   // The GTHA recording is finer, so it wins where both have the same aircraft.
   if (globe.length) { const near = new Set(list.map((a) => a.hex)); for (const g of globe) if (g.seek(t) && !near.has(g.hex)) list.push(g) }
   // Emergency codes seen that day are marked while they lasted.
@@ -387,7 +420,7 @@ export function positionAt(a: Aircraft, t: number, smooth: boolean) {
     return { lat: lerp(a.lat, next.lat, k), lon: a.lon + wrapLon(next.lon - a.lon) * k, trk: a.trk, alt: lerp(a.alt, next.alt, k), projected: true }
   }
   if (dt <= 0.5 || (!smooth && a.from !== 'world')) return { lat: a.lat, lon: a.lon, trk: a.trk, alt: a.alt, projected: false }
-  if (next && next.t - a.t < 120) {
+  if (next && (next.t - a.t < 120 || 'fine' in a)) {
     const k = Math.min(1, dt / (next.t - a.t))
     return { lat: lerp(a.lat, next.lat, k), lon: lerp(a.lon, next.lon, k), trk: lerpAngle(a.trk, next.trk, k), alt: lerp(a.alt, next.alt, k), projected: true }
   }
@@ -400,7 +433,7 @@ export function positionAt(a: Aircraft, t: number, smooth: boolean) {
 let started = false
 function subscribe(f: () => void) {
   subs.add(f)
-  if (!started) { started = true; if (relay()) state = { ...state, world: { ...blank, status: 'connecting' } }; poll(); worldTimer = setTimeout(pollWorld, 1500) }
+  if (!started) { started = true; onDrill(() => { startLive(); chosen = false }); if (relay()) state = { ...state, world: { ...blank, status: 'connecting' } }; poll(); worldTimer = setTimeout(pollWorld, 1500) }
   return () => { subs.delete(f) }
 }
 export const useTraffic = () => useSyncExternalStore(subscribe, () => state)

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { fetchJson } from './health'
+import { fetchJson, layered, onDrill } from './health'
 import { FIELDS, parseObs, type Obs } from '@/lib/swob'
 
 /** Current airport readings, public weather alerts and air quality, all from Environment and Climate Change Canada. */
@@ -33,7 +33,7 @@ export function parseAlerts(j: any, now = Date.now()): Alert[] {
   const rank: Record<string, number> = { warning: 0, watch: 1, advisory: 2, statement: 3 }
   return [...m.values()].sort((a, b) => (rank[a.type] ?? 4) - (rank[b.type] ?? 4))
 }
-const loadAlerts = () => fetchJson('eccc-alerts', `${API}/weather-alerts/items?f=json&bbox=-80.1,43.1,-79.15,43.95&limit=100&skipGeometry=true`).then((j) => emit({ alerts: parseAlerts(j) }), () => {})
+const loadAlerts = () => layered('alerts', { id: 'eccc-alerts', get: () => fetchJson('eccc-alerts', `${API}/weather-alerts/items?f=json&bbox=-80.1,43.1,-79.15,43.95&limit=100&skipGeometry=true`) }, 6 * 3600).then((j) => emit({ alerts: parseAlerts(j) }), () => emit({ alerts: null }))
 const loadAir = () => fetchJson('eccc-aqhi', `${API}/aqhi-observations-realtime/items?f=json&bbox=-80.1,43.1,-79.1,43.95&limit=60&sortby=-observation_datetime&skipGeometry=true`).then((j) => {
   const aqhi: Record<string, number> = {}
   for (const { properties: p } of j.features) if (typeof p.aqhi === 'number' && Date.now() - Date.parse(p.observation_datetime) < 4 * 3600e3) aqhi[p.location_name_en] ??= p.aqhi
@@ -55,7 +55,7 @@ let started = false
 export const useOfficial = () => useSyncExternalStore((f) => {
   subs.add(f)
   if (!started) {
-    started = true; reloadOfficial()
+    started = true; reloadOfficial(); onDrill(reloadOfficial)
     const every = (ms: number, g: () => unknown) => setInterval(() => { if (!document.hidden) g() }, ms)
     every(180_000, loadObs); every(300_000, loadAlerts); every(900_000, loadAir)
     addEventListener('online', reloadOfficial)

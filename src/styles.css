@@ -151,3 +151,14 @@ input[type='range'] { width: 100%; accent-color: var(--color-accent); height: 28
 .twin input::-moz-range-thumb { pointer-events: auto; width: 11px; height: 11px; border-radius: 50%; background: #dff1ff; border: 3px solid var(--color-accent); }
 /* The sky behind the globe. */
 .stars { background: radial-gradient(1px 1px at 12% 18%, #cfe5ff, transparent), radial-gradient(1.4px 1.4px at 78% 12%, #ffffff, transparent), radial-gradient(1px 1px at 34% 72%, #a9c9f5, transparent), radial-gradient(1.2px 1.2px at 62% 44%, #dcebff, transparent), radial-gradient(1px 1px at 91% 66%, #b9d4fa, transparent), radial-gradient(1px 1px at 47% 28%, #8fb2e4, transparent), radial-gradient(1.6px 1.6px at 22% 88%, #ffffff, transparent), #04091a; background-size: 340px 340px, 420px 420px, 290px 290px, 510px 510px, 380px 380px, 230px 230px, 610px 610px, auto; }
+
+/* Aircraft photographs ease in; the space for one shows a slow sheen while it is looked for. */
+.photo-in { animation: photo-in 0.7s ease-out both; }
+@keyframes photo-in { from { opacity: 0; transform: scale(1.035); } }
+.shimmer { background: linear-gradient(100deg, #0c1d38 35%, #183257 50%, #0c1d38 65%) 0 0 / 300% 100%; animation: sheen 2.2s linear infinite; }
+@keyframes sheen { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+:root[data-motion='off'] :is(.photo-in, .shimmer) { animation: none; }
+.type-photo figure > div { border-radius: 0; }
+.type-photo figcaption { padding: 0 1rem; font-size: 12.5px; }
+
+@media (max-width: 640px) { .sky-text { font-size: 3px } }

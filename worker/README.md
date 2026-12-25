@@ -6,7 +6,7 @@ This Worker passes their public data through. It runs on Cloudflare's free plan 
 1. Create a free account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
 2. In this folder, run `npx wrangler login` and then `npx wrangler deploy`. The command prints an address such as `https://northstar-relay.<your-subdomain>.workers.dev`.
    Without a terminal: create a Worker from the Hello World starter in the Cloudflare dashboard, choose **Edit code**, replace everything with [`relay.js`](relay.js) and press **Deploy**.
-3. Open that address with `/aircraft` on the end. You should see JSON. The other routes are `/aircraft?lat=51&lon=0` (150 nm around a whole-degree point), `/world`, `/world/other`, `/mil` and `/aero`.
+3. Open that address with `/aircraft` on the end. You should see JSON. The other routes are `/aircraft?lat=51&lon=0` (150 nm around a whole-degree point), `/world`, `/world/other`, `/mil`, `/sigmet` and `/aero`.
 4. The site uses `https://northstar-relay.northstar-airspace.workers.dev`, set in `.github/workflows/deploy.yml`. A repository Actions variable named `RELAY_URL` overrides it. Run the **Deploy** workflow after changing it. The address is public, not a secret.
    To use it only in your own browser, paste it under **About → Settings** on the site.
 

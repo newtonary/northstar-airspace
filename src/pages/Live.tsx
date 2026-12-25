@@ -6,7 +6,10 @@ import { GTHA_BOX } from '@/components/basemap'
 import { ALERT, Fleet, FLOW_COLOR, RAMP, RAMP_FT, ROLE } from '@/components/Fleet'
 import { Camera, DayPaths } from '@/components/Flights3D'
 import { exaggeration } from '@/components/gl'
-import { AircraftPanel } from '@/components/AircraftPanel'
+import { AircraftPanel, type Tab } from '@/components/AircraftPanel'
+import { GlideLayer, useGlide } from '@/components/Safety'
+import { HazardCard, HazardLayer } from '@/components/HazardLayer'
+import { HAZARDS, type Hazard } from '@/services/hazards'
 import { FilterPanel } from '@/components/FilterPanel'
 import { CityLights, HubTags, WorldAirports } from '@/components/Places'
 import { Wire } from '@/components/Wire'
@@ -36,6 +39,7 @@ const OVERLAYS = [
   { id: 'night', label: 'Day and night', on: true },
   { id: 'highways', label: 'Highways', on: true },
   { id: 'streets', label: 'City streets', on: true },
+  { id: 'hazards', label: 'Hazard areas: storms, icing, ash', on: false },
   { id: 'wind', label: 'Forecast wind arrows', on: false },
   { id: 'radar', label: 'Weather radar (North America)', on: false },
 ]
@@ -133,7 +137,7 @@ function Pilot({ at, sel, three }: { at: string | null; sel: string | null; thre
     if (p.x < 40 || p.y < 40 || p.x > c.clientWidth - 40 || p.y > c.clientHeight - 40 || far > 75) {
       // A high aircraft is drawn well above its place on the ground, so leave room over it.
       const high = three && a.alt > 12000
-      map.flyTo({ center: [a.lon, a.lat], zoom: Math.max(6.2, Math.min(high ? 6.6 : 9, map.getZoom())), pitch: three ? 58 : 0, offset: [innerWidth > 1000 ? -170 : 0, high ? c.clientHeight * 0.2 : 0], duration: s.motion ? 2400 : 0 })
+      map.flyTo({ center: [a.lon, a.lat], zoom: Math.max(6.2, Math.min(high ? 6.6 : 9, map.getZoom())), pitch: three ? 58 : 0, offset: [innerWidth > 1000 ? -170 : 0, c.clientHeight * (innerWidth < 768 ? (high ? -0.08 : -0.22) : high ? 0.2 : 0)], duration: s.motion ? 2400 : 0 })
     }
   }, [map, sel, a, s.motion])
   return null
@@ -193,6 +197,8 @@ export default function Live() {
   const pick = useCallback((hex: string | null) => { put('sel', hex); if (hex) setSheet(false); else setFollow(false) }, [put])
   const me = sel ? t.fleet.find((a) => a.hex === sel) : undefined
   const route = useRoute(me)
+  const [ptab, setPtab] = useState<Tab>('overview'), safe = ptab === 'safety' && !!me, reach = useGlide(safe ? me : undefined)
+  const [hz, setHz] = useState<Hazard | null>(null), hzOn = on.hazards || q.get('hazards') === '1'
   const h = hover && t.fleet.find((a) => a.hex === hover.hex)
   const active = isActive(f)
   const view = (v: '2d' | '3d') => { put('view', null); setSettings({ flat: v === '2d' }); setOrbit(false) }
@@ -236,6 +242,8 @@ export default function Live() {
           {on.airports && <WorldAirports />}
           {on.airports && <HubTags />}
           {on.radar && <Radar snow={(yyz?.current.temperature_2m ?? 0) < 2} />}
+          {hzOn && <HazardLayer onPick={setHz} />}
+          {safe && me && reach && <GlideLayer a={me} r={reach} />}
           {on.wind && <WindArrows />}
           {me && route.state === 'ok' && route.route.fits && <RouteLine r={route.route} lat={me.lat} lon={me.lon} />}
           {paths && <DayPaths day={pday} minute={minute} three={three} onState={setPstate} />}
@@ -257,10 +265,11 @@ export default function Live() {
             {CHIPS.map((c) => <button key={c.kind} className="btn shrink-0 !min-h-[29px] !rounded-full !bg-[#0b1a30]/85 !px-3 !py-0 text-[13px]" aria-pressed={only(c.kind)} onClick={() => setF({ ...CLEAR, kinds: only(c.kind) ? [] : [c.kind] })}>{c.label}<span className="text-dim">{int(tally[c.kind] ?? 0)}</span></button>)}
             <button className="btn shrink-0 !min-h-[29px] !rounded-full !bg-[#0b1a30]/85 !px-3 !py-0 text-[13px]" aria-pressed={f.alert} onClick={() => setF({ ...CLEAR, alert: !f.alert })}><i className="h-2 w-2 rounded-full" style={{ background: ALERT }} />Emergency codes<span className="text-dim">{tally.alert}</span></button>
           </div>}
+          {hzOn && !menu && (hz ? <HazardCard h={hz} close={() => setHz(null)} /> : <div className="flex max-w-full flex-wrap gap-x-3 gap-y-1 rounded-lg bg-[#0b1a30]/85 px-3 py-1.5 text-[13px] text-mute">{Object.entries(HAZARDS).filter(([k]) => k !== 'other').map(([k, v]) => <span key={k} className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-[3px]" style={{ background: v.color }} />{v.label}</span>)}</div>)}
           {paths && !menu && <PathsPanel day={pday} setDay={setPday} minute={minute} setMinute={setMinute} state={pstate} close={() => setPaths(false)} />}
           {menu === 'layers' && <div className="panel enter w-[265px] overflow-y-auto !bg-[#0b1a30]/95 p-3" style={{ maxHeight: 'calc(100dvh - 210px)' }}>
             <label className="mb-2 grid gap-1 text-[14px]"><span className="lab">Colour aircraft by</span><select className="field" value={s.tint} onChange={(e) => setSettings({ tint: e.target.value as typeof s.tint })}><option value="flow">Climbing, descending or level</option><option value="altitude">Altitude</option><option value="role">Role: passenger, cargo, military</option></select></label>
-            {OVERLAYS.map((o) => <label key={o.id} className="flex cursor-pointer items-center gap-2.5 py-1 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-[#4aa8f0]" checked={on[o.id]} onChange={(e) => setSettings({ overlays: { ...s.overlays, [o.id]: e.target.checked } })} />{o.label}</label>)}
+            {OVERLAYS.map((o) => <label key={o.id} className="flex cursor-pointer items-center gap-2.5 py-1 text-[14px]"><input type="checkbox" className="h-4 w-4 accent-[#4aa8f0]" checked={o.id === 'hazards' ? hzOn : on[o.id]} onChange={(e) => { if (o.id === 'hazards') { put('hazards', null); setHz(null) } setSettings({ overlays: { ...s.overlays, [o.id]: e.target.checked } }) }} />{o.label}</label>)}
             <button className="btn mt-2 w-full justify-center md:hidden" aria-pressed={paths} onClick={() => { setPaths(!paths); setMenu(null); if (!paths) dispatchEvent(new Event('northstar-home')) }}><RouteIcon size={16} />Day paths</button>
             {three && <p className="mt-2 text-[13px] text-dim">Heights are drawn {exaggeration(9)} times larger near the ground and {exaggeration(2)} times on the globe. <span className="max-md:hidden">Hold Ctrl or the right button and drag to turn.</span><span className="md:hidden">Turn and tilt with two fingers.</span></p>}
           </div>}
@@ -273,7 +282,8 @@ export default function Live() {
           {t.message !== 'Recorded traffic' && <p className={(paths ? 'max-md:hidden ' : '') + 'mt-1 text-[13px] text-mute'}>{t.message} <Link className="link" to="/about#settings">Set up live data</Link></p>}
           {!WORLD_DAYS.includes(t.day) && <p className="mt-1 text-[13px] text-mute">This day covers the GTHA only. <button className="link" onClick={() => startRecorded(WORLD_DAYS[0])}>Open the worldwide day</button></p>}
         </div>}
-        {t.mode === 'live' && (t.status !== 'ok' || t.world.status === 'down') && <div className="panel absolute bottom-3 left-3 z-20 max-w-[min(420px,calc(100%-70px))] !bg-[#0b1a30]/90 p-3 text-[14px]">{t.status !== 'ok' ? t.message : 'The worldwide live feed is not answering, so only the area around the map centre is live'}. <button className="link" onClick={() => startRecorded(WORLD_DAYS[0])}>Show a recorded day worldwide</button> <Link className="link" to="/status">Source health</Link></div>}
+        {t.mode === 'live' && !!t.copyOf && <div className="panel absolute bottom-3 left-3 z-20 max-w-[min(420px,calc(100%-70px))] !bg-[#0b1a30]/92 p-3 text-[14px]"><span className="text-est">Saved copy, {ago(now - t.copyOf)}.</span> The live feed is not answering, so every aircraft stands where it was last reported. <Link className="link" to="/status">Source health</Link></div>}
+        {t.mode === 'live' && !t.copyOf && (t.status !== 'ok' || t.world.status === 'down') && <div className="panel absolute bottom-3 left-3 z-20 max-w-[min(420px,calc(100%-70px))] !bg-[#0b1a30]/90 p-3 text-[14px]">{t.status !== 'ok' ? t.message : 'The worldwide live feed is not answering, so only the area around the map centre is live'}. <button className="link" onClick={() => startRecorded(WORLD_DAYS[0])}>Show a recorded day worldwide</button> <Link className="link" to="/status">Source health</Link></div>}
         {h && hover && <div className="panel pointer-events-none absolute z-30 w-[220px] !bg-[#0b1a30] p-3 text-[14px]" style={{ left: Math.min(hover.x + 14, innerWidth - 500), top: Math.max(8, hover.y - 40) }}>
           <div className="font-semibold">{h.cs || h.reg || h.hex.toUpperCase()}</div>
           <div className="text-[13px] text-mute">{typeOf(h.type)?.icao[0] === h.type ? typeOf(h.type)!.name : TYPE_NAME[h.type] ?? h.desc ?? (h.type || 'Type not reported')}{h.reg && `, ${h.reg}`}</div>
@@ -281,7 +291,7 @@ export default function Live() {
           {h.alert && <div className="mt-1 text-[13px] text-bad">Emergency code {h.squawk}</div>}
           <div className="mt-1 text-[13px] text-dim">Reported {ago(t.t - h.t)}</div>
         </div>}
-        {me ? <AircraftPanel a={me} route={route} close={() => pick(null)} follow={follow} three={three} onFollow={() => { setFollow(!follow); setOrbit(false) }} /> : s.dock ? (
+        {me ? <AircraftPanel tab={ptab} setTab={setPtab} reach={reach} a={me} route={route} close={() => pick(null)} follow={follow} three={three} onFollow={() => { setFollow(!follow); setOrbit(false) }} /> : s.dock ? (
           <aside aria-label="Live bar" className="panel absolute right-3 top-3 z-20 hidden h-[calc(100%-130px)] w-[338px] flex-col !bg-[#0b1a30]/88 px-4 pb-2 pt-1.5 md:flex">{dock}</aside>
         ) : <button className="btn absolute right-3 top-3 z-20 !bg-[#0b1a30]/90 max-md:hidden" onClick={() => setSettings({ dock: true })}><Newspaper size={16} />Live bar</button>}
         {!me && (sheet ? <aside aria-label="Live bar" className="panel enter absolute inset-x-2 bottom-2 z-30 flex h-[60%] flex-col !bg-[#0b1a30]/97 px-4 pb-2 pt-1.5 md:hidden">{dock}</aside>

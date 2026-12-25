@@ -72,7 +72,7 @@ function remoteCredit(file: string) {
 
 export const hasPhoto = (id: string) => id in LOCAL || id in REMOTE
 
-export function Photo({ id, alt, className = '', ratio = '16/9', caption, credit = true }: { id: string; alt: string; className?: string; ratio?: string; caption?: ReactNode; credit?: boolean }) {
+export function Photo({ id, alt, className = '', ratio = '16/9', caption, credit = true, onFail }: { onFail?: () => void; id: string; alt: string; className?: string; ratio?: string; caption?: ReactNode; credit?: boolean }) {
   const local = LOCAL[id]
   const file = local?.file ?? REMOTE[id]
   const [c, setC] = useState<Credit | null>(local ?? null)
@@ -93,7 +93,7 @@ export function Photo({ id, alt, className = '', ratio = '16/9', caption, credit
   return (
     <figure className={className}>
       <div className="overflow-hidden rounded-xl bg-[#0b1a30]" style={{ aspectRatio: ratio }}>
-        {ok ? <img src={src} alt={alt} loading="lazy" className="h-full w-full object-cover" onError={() => setOk(false)} />
+        {ok ? <img src={src} alt={alt} loading="lazy" className="h-full w-full object-cover" onError={() => { setOk(false); onFail?.() }} />
           : <div className="grid h-full place-items-center bg-gradient-to-br from-[#12294b] to-[#0a1830]"><Plane size={44} strokeWidth={1} className="text-ice/40" aria-label="Photograph not loaded" /></div>}
       </div>
       {(caption || credit) && <figcaption className="mt-1.5 text-[13px] leading-snug text-dim">{caption && <span className="text-mute">{caption} </span>}

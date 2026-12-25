@@ -114,12 +114,13 @@ def one(raw):
     return orjson.dumps({"h": d.get("icao"), "r": d.get("r") or "", "y": d.get("t") or "", "f": d.get("dbFlags", 0), "c": cat, "s": segs, "q": events})
 
 
-def files(day):
+def files(day, only=None):
+    """Raw trace files of a day, or just those of the aircraft in `only`."""
     tag = f"v{day.replace('-', '.')}-planes-readsb-prod-0"
     base = f"https://github.com/adsblol/globe_history_{day[:4]}/releases/download/{tag}/{tag}.tar."
     with tarfile.open(fileobj=Parts([base + "aa", base + "ab"]), mode="r|") as tar:
         for m in tar:
-            if m.isfile() and "trace_full_" in m.name:
+            if m.isfile() and "trace_full_" in m.name and (only is None or m.name[-11:-5] in only):
                 yield tar.extractfile(m).read()
 
 

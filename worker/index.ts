@@ -7,6 +7,7 @@ import { TYPES, look } from '../src/data/fleet'
  *   GET /world                   every airliner and regional aircraft adsb.lol can see, cached for 5 min
  *   GET /world/other             business, light, rotary and military types, cached for 15 min
  *   GET /mil                     aircraft adsb.lol marks as military, cached for 15 min
+ *   GET /sigmet               hazard areas for aircraft worldwide (aviationweather.gov), cached for 10 min
  *   GET /aero                    METAR and TAF for CYYZ, CYTZ and CYHM (aviationweather.gov), cached for 5 min
  * Routes are fixed and coordinates are whole numbers, so it cannot be used as an open proxy. It stores nothing.
  * adsb.lol limits each address to 500 requests a day and Workers share addresses, so it needs a free key in the secret ADSBLOL_KEY
@@ -56,6 +57,7 @@ const ROUTES: Record<string, Route> = {
   '/world': { ttl: 300, keep: 900, load: lol('/type/' + TYPES.filter(airline).join()) },
   '/world/other': { ttl: 900, keep: 2700, load: lol('/type/' + TYPES.filter((c) => !airline(c)).join()) },
   '/mil': { ttl: 900, keep: 2700, load: lol('/mil') },
+  '/sigmet': { ttl: 600, keep: 7200, load: async () => { const [isigmet, airsigmet] = await Promise.all([json(`${AWC}/isigmet?format=json`), json(`${AWC}/airsigmet?format=json`)]); return JSON.stringify({ isigmet, airsigmet, fetched: Math.floor(Date.now() / 1000) }) } },
   '/aero': { ttl: 300, keep: 7200, load: async () => { const [metar, taf] = await Promise.all([json(`${AWC}/metar?ids=${IDS}&format=json`), json(`${AWC}/taf?ids=${IDS}&format=json`)]); return JSON.stringify({ metar, taf, fetched: Math.floor(Date.now() / 1000) }) } },
 }
 /** The route for an address, and the name its answer is stored under. */
@@ -77,9 +79,9 @@ export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
     const url = new URL(req.url), found = pick(url), route = found?.route
     const origin = allowed(req.headers.get('Origin'), env.ALLOWED_ORIGINS ?? ORIGINS)
-    const cors: Record<string, string> = { Vary: 'Origin', ...(origin && { 'Access-Control-Allow-Origin': origin }) }
+    const cors: Record<string, string> = { Vary: 'Origin', ...(origin && { 'Access-Control-Allow-Origin': origin, 'Access-Control-Expose-Headers': 'X-Stale' }) }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' } })
-    if (req.method !== 'GET' || !found || !route) return Response.json({ error: 'Use GET /aircraft, /world, /world/other, /mil or /aero' }, { status: 404, headers: cors })
+    if (req.method !== 'GET' || !found || !route) return Response.json({ error: 'Use GET /aircraft, /world, /world/other, /mil, /sigmet or /aero' }, { status: 404, headers: cors })
     if (req.headers.get('Origin') && !origin) return Response.json({ error: 'Origin not allowed' }, { status: 403, headers: cors })
     // One cache entry per route, shared by all visitors, keeps the load on the free sources low.
     const cache = (globalThis as any).caches?.default as Cache | undefined
@@ -88,7 +90,7 @@ export default {
     const hit = await cache?.match(key)
     if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), ...cors } })
     // After adsb.lol says "too many", nothing more is asked until the time it gave. A refused key waits a minute.
-    const rest = new Request(url.origin + '/resting'), feed = found.key !== '/aero'
+    const rest = new Request(url.origin + '/resting'), feed = !['/aero', '/sigmet'].includes(found.key)
     try {
       if (feed && (await cache?.match(rest))) throw new Error('adsb.lol asked for a pause')
       const body = await route.load(env)

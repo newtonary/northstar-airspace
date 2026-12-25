@@ -15,8 +15,11 @@ The MIT licence in `LICENSE` covers the source code. The data and media below ke
 | Posts in Northstar Wire: public [Bluesky](https://bsky.app/) API | fetched at run time, never stored | Belong to their authors. Shown with name and link |
 | Drag and engine coefficients: [OpenAP](https://github.com/junzis/openap), TU Delft | `src/data/aircraft.ts` | LGPL 3.0 |
 | Weather: [Open-Meteo](https://open-meteo.com/), with [MET Norway](https://api.met.no/) as backup | fetched at run time | CC BY 4.0 |
-| METAR and TAF: [Aviation Weather Center](https://aviationweather.gov/) | fetched at run time | US public domain |
+| METAR, TAF and SIGMET: [Aviation Weather Center](https://aviationweather.gov/) | fetched at run time | US public domain |
 | Airport readings, alerts, air quality and radar: [Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/licence/readme_en/) | fetched at run time | ECCC data server licence |
+| Photographs of the exact aircraft: [Planespotters.net](https://www.planespotters.net/) public photo API | thumbnails loaded at run time, never stored | Belong to their photographers. Shown with credit and a link to the photo page, as the API terms ask |
+| Usual routes, backup: [adsbdb](https://www.adsbdb.com/), adsb.lol | fetched at run time | Terms of each source |
+| Copies made by the "Data snapshot" workflow (aircraft, forecast, METAR, SIGMET, warnings) | `data` branch, replaced each run | Same terms as the originals above |
 | Photographs: Wikimedia Commons | loaded from Commons, listed in `scripts/photos.list.json` | Per photograph, credited beside it |
 
 NAV CANADA publications and LiveATC audio are linked and never copied. Fonts (Instrument Sans, Newsreader, JetBrains Mono) are under the SIL Open Font License.

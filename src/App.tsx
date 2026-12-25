@@ -6,6 +6,9 @@ const Live = lazy(() => import('@/pages/Live'))
 const Explorer = lazy(() => import('@/pages/Explorer'))
 const Weather = lazy(() => import('@/pages/Weather'))
 const Emergencies = lazy(() => import('@/pages/Emergencies'))
+const EmergencyReplay = lazy(() => import('@/pages/EmergencyReplay'))
+const Overhead = lazy(() => import('@/pages/Overhead'))
+const Watchlist = lazy(() => import('@/pages/Watchlist'))
 const Atc = lazy(() => import('@/pages/Atc'))
 const ArticlePage = lazy(() => import('@/pages/ArticlePage'))
 const Fuel = lazy(() => import('@/pages/Fuel'))
@@ -57,6 +60,9 @@ export default function App() {
             <Route path="/explorer" element={<Explorer />} />
             <Route path="/weather" element={<Weather />} />
             <Route path="/emergencies" element={<Emergencies />} />
+            <Route path="/emergencies/replay" element={<EmergencyReplay />} />
+            <Route path="/overhead" element={<Overhead />} />
+            <Route path="/watchlist" element={<Watchlist />} />
             <Route path="/atc" element={<Atc />} />
             <Route path="/hub/fuel" element={<Fuel />} />
             <Route path="/hub/holding" element={<Holding />} />

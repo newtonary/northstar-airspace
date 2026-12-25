@@ -1,0 +1,38 @@
+# Saves backup copies of the live data to the "data" branch, for when the relay or a source cannot be reached.
+# GitHub may delay or skip scheduled runs. The site shows each copy's own time and stops using aircraft older than an hour.
+name: Data snapshot
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: data-snapshot
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start from the last copy, so that one failed source does not lose the others
+        run: |
+          mkdir out
+          for f in aero sigmet alerts wx fleet; do
+            curl -fsS --max-time 20 "https://raw.githubusercontent.com/${{ github.repository }}/data/$f.json" -o "out/$f.json" || rm -f "out/$f.json"
+          done
+      - run: node --experimental-strip-types scripts/snapshot.mjs out
+      - name: Publish to the data branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          git init -q -b data
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add *.json
+          git commit -qm 'Data snapshot'
+          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" data

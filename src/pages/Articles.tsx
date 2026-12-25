@@ -23,7 +23,7 @@ export default function Articles() {
   const lead = !on && !q.trim()
   const groups = SUBJECTS.filter((s) => !on || s === on).map((s) => ({ s, items: LIST.filter((a) => a.subject === s.id && hit(a) && !(lead && a === LEAD)) })).filter((g) => g.items.length)
   return (
-    <Page title="Aviation Articles" deck={`${LIST.length} engineering articles in six subjects. Each has working equations, a figure you can change, and references.`}>
+    <Page title="Aviation Articles" deck={`${LIST.length} engineering articles in ${['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][SUBJECTS.length]} subjects. Each has working equations, a figure you can change, and references.`}>
       <div className="mb-10 flex flex-wrap gap-2">
         <input className="field w-60" placeholder="Search articles" aria-label="Search articles" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn" aria-pressed={!on} onClick={() => pick()}>All</button>

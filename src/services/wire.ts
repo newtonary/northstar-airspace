@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { fetchJson } from './health'
+import { drilled, firstOf, fetchJson, report, type SourceId } from './health'
 import { useOfficial } from './official'
 import { getTraffic, isHome, useTraffic, type Aircraft } from './traffic'
 import { CARGO, SQUAWKS, airlineOf, TYPE_NAME } from '@/data/fleet'
@@ -26,11 +26,14 @@ export function parsePosts(j: any): Post[] {
 }
 const safe = (u: unknown) => (typeof u === 'string' && u.startsWith('https://') ? u : undefined)
 
+const HOSTS: [SourceId, string][] = [['bluesky', 'public.api.bsky.app'], ['bluesky-2', 'api.bsky.app']]
 let posts: Post[] = [], asked = 0
 async function load() {
-  const got = await Promise.allSettled(ACCOUNTS.map((a) => fetchJson('bluesky', `https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?actor=${a.handle}&limit=12&filter=posts_no_replies`, { retry: false }).then(parsePosts)))
+  const got = await Promise.allSettled(ACCOUNTS.map((a) => firstOf(HOSTS.map(([id, host]) => ({ id, get: () => fetchJson(id, `https://${host}/xrpc/app.bsky.feed.getAuthorFeed?actor=${a.handle}&limit=12&filter=posts_no_replies`, { retry: false }) }))).then(parsePosts)))
   const all = got.flatMap((g) => (g.status === 'fulfilled' ? g.value : []))
   if (all.length) posts = [...new Map(all.map((p) => [p.id, p])).values()].sort((a, b) => b.t - a.t).slice(0, 40)
+  if (all.length) try { localStorage.setItem('northstar.posts', JSON.stringify(posts.slice(0, 20))) } catch { /* full */ }
+  else if (!posts.length && !drilled('posts-saved')) try { posts = JSON.parse(localStorage.getItem('northstar.posts') ?? '[]'); report('posts-saved', posts.length > 0, 0, 'nothing saved yet') } catch { /* damaged copy */ }
 }
 export function usePosts() {
   const [p, set] = useState(posts)

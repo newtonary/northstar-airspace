@@ -8,7 +8,7 @@ import { loadLibrary, rank } from '@/lib/library'
 import worker, { allowed } from '../worker/index'
 
 const md = Object.fromEntries(readdirSync('src/content').map((f) => [f.slice(0, -3), readFileSync(`src/content/${f}`, 'utf8')]))
-const routes = new Set([...[...TOP, ...GROUPS.flatMap((g) => g.items)].map((i) => i.to), ...ARTICLES.map(articlePath), ...AIRCRAFT.map((a) => `/database/${a.id}`)])
+const routes = new Set([...[...TOP, ...GROUPS.flatMap((g) => g.items)].map((i) => i.to), ...ARTICLES.map(articlePath), '/emergencies/replay', ...AIRCRAFT.map((a) => `/database/${a.id}`)])
 
 describe('content', () => {
   it.each(ARTICLES.map((a) => [a.slug, a] as const))('%s has text, references and valid links', (slug, a) => {
@@ -37,6 +37,11 @@ describe('relay', () => {
     const r = await ask('/aircraft?url=https://evil.test', { headers: { Origin: 'https://a.test' } })
     expect(r.status).toBe(200); expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://a.test')
     expect(String((f.mock.calls as unknown[][])[0][0])).toContain('api.adsb.lol')
+  })
+  it('serves the hazard areas', async () => {
+    const f = vi.fn(async () => Response.json([])); vi.stubGlobal('fetch', f)
+    expect((await ask('/sigmet', { headers: { Origin: 'https://a.test' } })).status).toBe(200)
+    expect((f.mock.calls as unknown[][]).every(([u]) => new URL(String(u instanceof Request ? u.url : u)).hostname === 'aviationweather.gov')).toBe(true)
   })
   it('refuses other paths, methods and origins, and reports source errors', async () => {
     vi.stubGlobal('fetch', async () => new Response('', { status: 429 }))

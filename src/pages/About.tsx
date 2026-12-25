@@ -15,7 +15,7 @@ const SRC: [string, string, string, string][] = [
   ['adsb.lol', 'https://www.adsb.lol/', 'Aircraft positions, live and historical', 'Open Database License 1.0'],
   ['Open-Meteo', 'https://open-meteo.com/', 'Forecasts, current conditions, winds aloft', 'CC BY 4.0'],
   ['MET Norway', 'https://api.met.no/', 'Backup forecast', 'CC BY 4.0'],
-  ['Aviation Weather Center (NOAA)', 'https://aviationweather.gov/', 'METAR and TAF', 'US public domain'],
+  ['Aviation Weather Center (NOAA)', 'https://aviationweather.gov/', 'METAR, TAF and hazard areas (SIGMET)', 'US public domain'],
   ['Environment and Climate Change Canada', 'https://eccc-msc.github.io/open-data/msc-geomet/readme_en/', 'Airport readings, alerts, air quality, radar', 'ECCC data licence'],
   ['OpenStreetMap and Overture Maps', 'https://www.openstreetmap.org/copyright', 'Roads, water, airports on the map', 'Open Database License 1.0'],
   ['OpenFreeMap and OpenMapTiles', 'https://openfreemap.org/', 'Worldwide base map', 'ODbL 1.0, CC BY 4.0'],
@@ -24,6 +24,8 @@ const SRC: [string, string, string, string][] = [
   ['Virtual Radar Server standing data', 'https://github.com/vradarserver/standing-data', 'Airline names and usual routes', 'CC0 1.0'],
   ['Bluesky', 'https://bsky.app/', 'Posts in Northstar Wire', 'Belong to their authors'],
   ['OpenAP, TU Delft', 'https://github.com/junzis/openap', 'Drag polars and engine coefficients', 'LGPL 3.0'],
+  ['Planespotters.net', 'https://www.planespotters.net/', 'Photographs of the exact aircraft', 'Belong to their photographers'],
+  ['adsbdb', 'https://www.adsbdb.com/', 'Usual routes, backup', 'See site'],
   ['Wikimedia Commons', 'https://commons.wikimedia.org/', 'Photographs', 'Per photo, below'],
 ]
 export default function About() {

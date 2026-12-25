@@ -3,9 +3,10 @@ import { PLACES } from '@/data/airports'
 import { getSettings } from '@/lib/settings'
 import { parseMetar, type Metar } from '@/lib/metar'
 import { fromNorway } from '@/lib/norway'
-import { fetchJson, report } from './health'
+import { fromCity } from '@/lib/citypage'
+import { copy, drilled, fetchJson, layered, onDrill, report } from './health'
 
-/** Forecast: Open-Meteo (CC BY 4.0) first, MET Norway (CC BY 4.0) if it fails, then the last copy saved in this browser. */
+/** Forecast: Open-Meteo (CC BY 4.0) first, then MET Norway (CC BY 4.0), then Environment Canada, then a scheduled copy on GitHub, then the last one saved in this browser. */
 const CUR = 'temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,snowfall,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,visibility'
 const HR = 'temperature_2m,apparent_temperature,precipitation_probability,precipitation,snowfall,weather_code,cloud_cover,visibility,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day'
 const LV = [975, 925, 850, 700, 600, 500, 400, 300, 250]
@@ -44,19 +45,31 @@ async function norway() {
   const all = await Promise.all(PLACES.map(async (p) => [p.id, fromNorway(p.id, await fetchJson('met-norway', `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${p.lat.toFixed(2)}&lon=${p.lon.toFixed(2)}`), p.lat, p.lon)] as const))
   return { places: Object.fromEntries(all), source: 'MET Norway' }
 }
+/** Environment Canada's city pages: one bulletin for the whole area, matched to each place by distance. */
+async function city() {
+  const j = await fetchJson('eccc-city', 'https://api.weather.gc.ca/collections/citypageweather-realtime/items?f=json&bbox=-80.3,43.1,-79.0,43.95&limit=30')
+  return { places: Object.fromEntries(PLACES.map((p) => [p.id, fromCity(p.id, j, p.lat, p.lon)])), source: 'Environment Canada' }
+}
+/** Open-Meteo's answer as the scheduled workflow last saved it. */
+async function saved() {
+  const j = await copy('wx-snap', 'wx')
+  if (Date.now() / 1000 - j.fetched > 12 * 3600) throw new Error('the copy is too old')
+  return { places: Object.fromEntries(PLACES.map((p, i) => [p.id, { ...j.wx[i], id: p.id, time: j.wx[i].current.time }])) as Record<string, Wx>, source: 'Open-Meteo, saved copy', updated: j.fetched as number }
+}
 async function load() {
   let why = ''
-  for (const get of [openMeteo, norway]) {
+  for (const get of [openMeteo, norway, city, saved]) {
     try {
       const got = await get()
-      emit({ ...got, updated: Date.now() / 1000, error: null, loading: false })
+      emit({ updated: Date.now() / 1000, ...got, error: null, loading: false })
       // Winds aloft older than six hours no longer describe the air.
       if (Date.now() / 1000 - state.aloftAt > 6 * 3600) emit({ aloft: [] })
       try { localStorage.setItem(KEY, JSON.stringify({ places: state.places, aloft: state.aloft, aloftAt: state.aloftAt, source: state.source, updated: state.updated })) } catch { /* full */ }
       return
     } catch (e) { why ||= e instanceof Error ? e.message : String(e) }
   }
-  report('wx-cache', !!state.updated, 0, state.updated ? '' : 'nothing saved yet')
+  if (drilled('wx-cache')) emit({ places: {}, aloft: [], updated: 0, source: '' })
+  else report('wx-cache', !!state.updated, 0, state.updated ? '' : 'nothing saved yet')
   emit({ error: why, loading: false })
 }
 
@@ -71,6 +84,7 @@ function start() {
   if (Date.now() / 1000 - state.updated > 600) load()
   setInterval(() => { if (!document.hidden) load() }, 600_000)
   addEventListener('online', load)
+  onDrill(load)
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() / 1000 - state.updated > 600) load() })
 }
 export const useWeather = () => useSyncExternalStore((f) => { subs.add(f); start(); return () => { subs.delete(f) } }, () => state)
@@ -116,26 +130,16 @@ export function readAero(m: any[], t: any[]): Record<string, Aero> {
 
 export async function loadAero() {
   const r = (getSettings().relay || import.meta.env.VITE_RELAY_URL || '').replace(/\/$/, '')
-  const snap = import.meta.env.VITE_SNAPSHOT_URL
-  const tries = [
-    ...(r ? [{ id: 'relay-aero' as const, name: 'aviationweather.gov', url: `${r}/aero` }] : []),
-    ...(snap ? [{ id: 'snapshot' as const, name: 'aviationweather.gov, scheduled snapshot', url: `${snap}?${Math.floor(Date.now() / 300000)}` }] : []),
-  ]
-  for (const s of tries) {
-    try {
-      const j = await fetchJson(s.id, s.url, { timeout: 9000 })
-      aero = { stations: readAero(j.metar, j.taf), source: s.name, updated: j.fetched ?? Date.now() / 1000, error: null }
-      aSubs.forEach((f) => f())
-      return
-    } catch { /* next source */ }
-  }
-  aero = { ...aero, error: 'METAR and TAF reports could not be reached from this browser.' }
+  try {
+    const j = await layered('aero', r ? { id: 'relay-aero', get: () => fetchJson('relay-aero', `${r}/aero`, { timeout: 9000 }) } : null, 86400)
+    aero = { stations: readAero(j.metar, j.taf), source: 'aviationweather.gov' + ({ copy: ', scheduled copy', saved: ', saved in this browser' }[j.via as string] ?? ''), updated: j.fetched, error: null }
+  } catch { aero = { stations: {}, source: '', updated: 0, error: 'METAR and TAF reports could not be reached from this browser.' } }
   aSubs.forEach((f) => f())
 }
 let aStarted = false
 export const useAero = () => useSyncExternalStore((f) => {
   aSubs.add(f)
-  if (!aStarted) { aStarted = true; loadAero(); setInterval(() => { if (!document.hidden) loadAero() }, 300_000) }
+  if (!aStarted) { aStarted = true; loadAero(); onDrill(loadAero); setInterval(() => { if (!document.hidden) loadAero() }, 300_000) }
   return () => { aSubs.delete(f) }
 }, () => aero)
 
