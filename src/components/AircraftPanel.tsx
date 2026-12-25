@@ -5,7 +5,7 @@ import { Chart } from './Chart'
 import { Estimated, Notice, Photo, Reported, Stat, Tabs } from './ui'
 import { WindTriangle } from '@/widgets/WindTriangle'
 import type { Aircraft } from '@/services/traffic'
-import { useTraffic } from '@/services/traffic'
+import { isHome, useTraffic } from '@/services/traffic'
 import { recordedFlights } from '@/services/recorder'
 import { useWeather, windAt } from '@/services/weather'
 import { airVector, bankFromRate, casToTas, isa, pathAngle, turnRadius } from '@/lib/aero'
@@ -13,19 +13,25 @@ import { classify, trackRate, type Flight } from '@/lib/flight'
 import { distNm, FT_M, KT_MS } from '@/lib/geo'
 import { fuelPoint, landingMass, typicalMass, uncertainty } from '@/lib/fuel'
 import { isExact, typeOf } from '@/data/aircraft'
+import { airlineOf, CARGO, SQUAWKS, TYPE_NAME } from '@/data/fleet'
+import { Symbol } from './Symbol'
+import { CO2, tripFuel } from '@/lib/trip'
+import { airlines, useLoad, type RouteState } from '@/services/routes'
+import { AIRPORT_LINK } from '@/data/places'
+import { ROLE, roleOf } from './Fleet'
 import { airport } from '@/data/airports'
 import { endsFor } from '@/data/runways'
 import { ago, clock, compass, deg3, fix, int, signed } from '@/lib/format'
 
 const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'dynamics', label: 'Flight dynamics' }, { id: 'estimates', label: 'Estimates' }, { id: 'history', label: 'History' }, { id: 'weather', label: 'Weather' }] as const
 type Tab = (typeof TABS)[number]['id']
-const SQ: Record<string, string> = { '7500': 'unlawful interference code', '7600': 'radio failure code', '7700': 'general emergency code', '1200': 'VFR code' }
 
-export function AircraftPanel({ a, close, follow, three, onFollow }: { three: boolean; a: Aircraft; close: () => void; follow: boolean; onFollow: () => void }) {
+export function AircraftPanel({ a, route, close, follow, three, onFollow }: { route: RouteState; three: boolean; a: Aircraft; close: () => void; follow: boolean; onFollow: () => void }) {
   const [tab, setTab] = useState<Tab>('overview')
   const t = useTraffic()
   const { aloft } = useWeather()
   const type = typeOf(a.type)
+  const names = useLoad(airlines), line = airlineOf(a.cs), airline = line ? CARGO[line] ?? names?.[line] : undefined
   const hist = a.trail
   const t0 = a.t
   const mins = (f: (p: Aircraft['trail'][0]) => number) => hist.map((p) => [(p.t - t0) / 60, f(p)] as [number, number])
@@ -53,23 +59,25 @@ export function AircraftPanel({ a, close, follow, three, onFollow }: { three: bo
   return (
     <aside className="panel enter absolute inset-x-2 bottom-2 z-30 flex max-h-[62%] flex-col !bg-[#0b1a30]/95 md:inset-x-auto md:bottom-auto md:right-3 md:top-3 md:max-h-[calc(100%-24px)] md:w-[392px]" aria-label="Selected aircraft">
       <div className="flex items-start justify-between gap-3 p-4 pb-2">
-        <div><h2 className="text-[25px]">{a.cs || a.reg || a.hex.toUpperCase()}</h2><div className="text-[14px] text-mute">{type ? (isExact(type, a.type) ? type.name : `${type.family}, ${a.type}`) : a.desc || a.type || 'Type not reported'}{a.reg && `, ${a.reg}`}</div></div>
-        <div className="flex items-center gap-2"><span className="rounded-md bg-accent/20 px-2 py-0.5 text-[13px]" title="Inferred from altitude and track">{phase ? 'On final' : { arrival: 'Arriving', departure: 'Departing', overflight: a.alt > 16000 ? 'Overflight' : 'Local', ground: 'On ground' }[a.flow.kind]}{ap && ` ${ap.iata}`}</span>
+        <div className="flex items-start gap-2.5"><Symbol type={a.type} category={a.category} size={50} color={ROLE[roleOf(a)]} className="mt-0.5 shrink-0" /><div><h2 className="text-[25px]">{a.cs || a.reg || a.hex.toUpperCase()}</h2><div className="text-[14px] text-mute">{type ? (isExact(type, a.type) ? type.name : `${type.family}, ${a.type}`) : TYPE_NAME[a.type] ?? a.desc ?? (a.type || 'Type not reported')}{a.reg && `, ${a.reg}`}</div>{airline && <div className="text-[13px] text-dim">{airline}{a.cargo && ', freight'}</div>}{!airline && a.owner && <div className="text-[13px] text-dim">{a.owner}</div>}</div></div>
+        <div className="flex flex-wrap items-center justify-end gap-2"><span className="rounded-md bg-accent/20 px-2 py-0.5 text-[13px]" title="Inferred from altitude and track">{phase ? 'On final' : { arrival: ap ? 'Arriving' : 'Descending', departure: ap ? 'Departing' : 'Climbing', overflight: a.alt > 16000 ? (isHome(a.lat, a.lon) ? 'Overflight' : 'Cruising') : isHome(a.lat, a.lon) ? 'Local' : 'Level', ground: 'On ground' }[a.flow.kind]}{ap && ` ${ap.iata}`}</span>
           <button className="btn !min-h-0 !px-2 !py-1 text-[13px]" aria-pressed={follow} onClick={onFollow}><Crosshair size={14} />Follow</button>
           <button className="btn !min-h-0 !p-1.5" aria-label="Close" onClick={close}><X size={16} /></button></div>
       </div>
       <div className="px-4"><Tabs tabs={TABS} value={tab} onChange={setTab} /></div>
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {tab === 'overview' && <>
+          {a.alert && <div className="mb-3 rounded-lg border border-bad/50 bg-bad/10 p-3 text-[14px]"><b className="font-medium text-bad">Emergency code {a.squawk}{SQUAWKS[a.squawk ?? ''] && `: ${SQUAWKS[a.squawk!].name}`}</b><p className="mt-1 text-[#e8d3d6]">{SQUAWKS[a.squawk ?? '']?.note ?? 'The aircraft is sending an emergency status.'} The code alone does not confirm an emergency.</p></div>}
+          <Trip a={a} route={route} />
           {type?.photo && <Photo id={type.photo} alt={type.name} ratio="2/1" caption={type.photoNote ?? (isExact(type, a.type) ? 'Type photo, not this aircraft.' : `Family photo: ${type.name}.`)} className="mb-3" />}
           <div className="grid grid-cols-3 gap-x-3 gap-y-3">
             <Stat label="Altitude" value={a.ground ? 'Ground' : int(a.alt)} unit={a.ground ? '' : 'ft'} /><Stat label="Ground speed" value={int(a.gs)} unit="kt" /><Stat label="Track" value={deg3(a.trk)} />
-            <Stat label="Vertical rate" value={signed(a.vr)} unit="ft/min" /><Stat label="Squawk" value={a.squawk ?? 'n/a'} note={a.squawk ? SQ[a.squawk] : undefined} /><Stat label="ICAO address" value={a.hex.toUpperCase()} />
-            <Stat label="Registration" value={a.reg || 'n/a'} /><Stat label="Type code" value={a.type || 'n/a'} />{ap && <Stat label={`To ${ap.short}`} value={fix(distNm(a.lat, a.lon, ap.lat, ap.lon), 1)} unit="nm" est />}
+            <Stat label="Vertical rate" value={signed(a.vr)} unit="ft/min" /><Stat label="Squawk" value={a.squawk ?? 'n/a'} note={a.squawk ? SQUAWKS[a.squawk]?.name : undefined} /><Stat label="ICAO address" value={a.hex.toUpperCase()} />
+            <Stat label="Registration" value={a.reg || 'n/a'} /><Stat label="Type code" value={a.type || 'n/a'} />{a.year && <Stat label="Built" value={a.year} />}{ap && <Stat label={`To ${ap.short}`} value={fix(distNm(a.lat, a.lon, ap.lat, ap.lon), 1)} unit="nm" est />}
           </div>
           <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[13px] text-dim">
             <p><Reported>Reported {clock(a.t, true)}, {ago(t.t - a.t)}</Reported></p>
-            <p>The moving icon between reports is {t.mode === 'live' ? 'projected along the last track for up to 25 s' : 'interpolated between recorded positions'}. {!three && 'Blue dots on the trail are the reported positions; the dashed amber line is the next 90 s at the current track and speed.'}</p>
+            <p>The moving icon between reports is {t.mode === 'live' ? 'moved along the last track, for up to 40 s near the map centre and 5 min elsewhere' : 'interpolated between recorded positions'}. {three && 'Its height is drawn larger than life.'}</p>
             <p>Altitude is pressure altitude (1013.25 hPa).</p>
           </div>
           {type && <Link className="btn mt-3" to={`/database/${type.id}`}>About the {type.name}</Link>}
@@ -112,6 +120,25 @@ export function AircraftPanel({ a, close, follow, three, onFollow }: { three: bo
       </div>
     </aside>
   )
+}
+
+const hm = (h: number) => `${Math.floor(h)} h ${String(Math.round((h % 1) * 60) % 60).padStart(2, '0')} min`
+/** Where the flight usually goes, how far along it is, and roughly what it burns. */
+function Trip({ a, route }: { a: Aircraft; route: RouteState }) {
+  if (route.state === 'loading') return <p className="mb-3 text-[14px] text-mute">Looking up the route…</p>
+  if (route.state !== 'ok') return a.klass === 'light' || a.klass === 'helicopter' || a.klass === 'unknown' ? null : <p className="mb-3 text-[14px] text-mute">{route.state === 'error' ? 'The route list could not be reached.' : 'No usual route is on file for this callsign. Aircraft do not transmit where they are going.'}</p>
+  const r = route.route, done = Math.min(1, r.flown / r.nm), left = Math.max(0, r.nm - r.flown), eta = a.gs > 120 && !a.ground ? left / a.gs + (left > 60 ? 0.12 : 0.05) : null
+  const fuel = r.fits ? tripFuel(a.type, r.nm, r.flown, a.alt > 20000 ? a.alt : Math.min(36000, 8000 + r.nm * 45)) : null
+  const Stop = ({ f, right }: { f: typeof r.from; right?: boolean }) => { const to = AIRPORT_LINK[f.icao]; const body = <><span className="block font-serif text-[27px] leading-none">{f.iata || f.icao}</span><span className="mt-1 block truncate text-[13px] text-mute">{f.city || f.name}</span></>; return <div className={'min-w-0 flex-1 ' + (right ? 'text-right' : '')} title={f.name}>{to ? <Link to={to} className="hover:text-ice">{body}</Link> : body}</div> }
+  return <section className="mb-3 rounded-lg border border-line bg-[#07132a]/60 p-3" aria-label="Usual route">
+    <div className="flex items-start gap-3"><Stop f={r.from} /><span className="mt-1 shrink-0 text-[13px] text-dim">{int(r.nm)} nm</span><Stop f={r.to} right /></div>
+    {r.fits ? <>
+      <div className="relative mt-3 h-1.5 rounded-full bg-[#22395a]"><i className="absolute inset-y-0 left-0 rounded-full bg-ice" style={{ width: `${done * 100}%` }} /><span className="absolute -top-[9px]" style={{ left: `clamp(0px, calc(${done * 100}% - 12px), calc(100% - 24px))`, transform: 'rotate(90deg)' }}><Symbol type={a.type} category={a.category} size={24} /></span></div>
+      <div className="mt-3 flex justify-between text-[13px] text-mute"><span>{int(r.flown)} nm behind</span>{eta !== null && <span>{hm(eta)} to go</span>}<span>{int(left)} nm ahead</span></div>
+      {fuel && <div className="mt-3 grid grid-cols-3 gap-3 border-t border-line pt-3"><Stat label="Burned so far" value={int(Math.round(fuel.burned / 50) * 50)} unit="kg" est /><Stat label="Whole trip" value={int(Math.round(fuel.total / 100) * 100)} unit="kg" est /><Stat label="CO₂, whole trip" value={fix((fuel.total * CO2) / 1000, fuel.total > 6000 ? 0 : 1)} unit="t" est /></div>}
+      <p className="mt-2.5 text-[13px] text-dim">Usual route for this flight number, not a filed plan. {fuel ? (fuel.how === 'model' ? `Fuel comes from a climb, cruise and descent model with a typical load, good to about ${fuel.band}%.` : `Fuel uses a typical average for the type, good to about ${fuel.band}%.`) : 'There is no fuel figure for this type yet.'}</p>
+    </> : <p className="mt-2 text-[13px] text-est">This flight number usually flies this route, but the aircraft is not where that would put it. It may be using the number for another leg.</p>}
+  </section>
 }
 
 function History({ a }: { a: Aircraft }) {

@@ -3,7 +3,7 @@ import { Pause, Play } from 'lucide-react'
 import { Estimated, Notice, Page, Panel, Reported, Stat, To } from '@/components/ui'
 import { Chart, SERIES } from '@/components/Chart'
 import { fc, GeoLayer, line, MapView, Marker, useMap } from '@/components/MapView'
-import { SHAPES, shapeFor } from '@/components/icons'
+import { Symbol } from '@/components/Symbol'
 import { DAYS } from '@/data/days'
 import { AIRPORTS, airport } from '@/data/airports'
 import { endsFor, runwayEnd } from '@/data/runways'
@@ -163,7 +163,7 @@ export default function Approach() {
                 <GeoLayer id="ot" data={others} layers={[{ id: 'ot', type: 'line', paint: { 'line-color': '#5f9fe0', 'line-opacity': 0.13, 'line-width': 1 } }]} />
                 {g && <GeoLayer id="cmp" data={fc([line(g.pts.map((x) => [x.lon, x.lat]))])} layers={[{ id: 'cmp', type: 'line', paint: { 'line-color': '#c9d8ea', 'line-width': 2, 'line-dasharray': [2, 1.5], 'line-opacity': 0.8 } }]} />}
                 <GeoLayer id="mn" data={main} layers={[{ id: 'mn-glow', type: 'line', paint: { 'line-color': ['get', 'c'], 'line-width': 9, 'line-blur': 8, 'line-opacity': 0.5 } }, { id: 'mn', type: 'line', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': 3 } }]} />
-                <Marker lat={p.lat} lon={p.lon} z={5}><svg width="38" height="38" viewBox="0 0 64 64" style={{ transform: `rotate(${p.trk}deg)`, filter: 'drop-shadow(0 0 6px #8ecbff)' }}><path d={SHAPES[shapeFor(row.type)]} fill="#fff" /></svg></Marker>
+                <Marker lat={p.lat} lon={p.lon} z={5}><div style={{ transform: `rotate(${p.trk}deg)`, filter: 'drop-shadow(0 0 6px #8ecbff)' }}><Symbol type={row.type} size={38} /></div></Marker>
               </MapView>
               <div className="absolute bottom-3 left-3 right-14 z-10 flex items-center gap-3 rounded-xl border border-line bg-[#0b1a30]/90 px-3 py-2">
                 <button className="btn" onClick={() => { if (!motion) { setI(Math.min(n - 1, at + 10)); return } if (at >= n - 1) setI(first); setPlay(!play) }}>{play ? <Pause size={16} /> : <Play size={16} />}{motion ? (play ? 'Pause' : 'Replay') : 'Step'}</button>

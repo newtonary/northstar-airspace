@@ -8,11 +8,16 @@ export interface Settings {
   /** Address of the live-data relay (see worker/), if the visitor supplied their own. */
   relay: string
   overlays: Record<string, boolean>
+  /** The flat 2D map in place of the 3D one. */
+  flat: boolean
+  tint: 'flow' | 'altitude' | 'role'
+  /** The live bar beside the map, open or folded away. */
+  dock: boolean
 }
 
 const KEY = 'northstar.settings'
 const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
-const defaults: Settings = { winter: true, motion: !reduced, relay: '', overlays: {} }
+const defaults: Settings = { winter: true, motion: !reduced, relay: '', overlays: {}, flat: false, tint: 'flow', dock: true }
 
 function load(): Settings {
   try {

@@ -18,7 +18,11 @@ const SRC: [string, string, string, string][] = [
   ['Aviation Weather Center (NOAA)', 'https://aviationweather.gov/', 'METAR and TAF', 'US public domain'],
   ['Environment and Climate Change Canada', 'https://eccc-msc.github.io/open-data/msc-geomet/readme_en/', 'Airport readings, alerts, air quality, radar', 'ECCC data licence'],
   ['OpenStreetMap and Overture Maps', 'https://www.openstreetmap.org/copyright', 'Roads, water, airports on the map', 'Open Database License 1.0'],
-  ['OurAirports', 'https://ourairports.com/data/', 'Runways and frequencies', 'Public domain'],
+  ['OpenFreeMap and OpenMapTiles', 'https://openfreemap.org/', 'Worldwide base map', 'ODbL 1.0, CC BY 4.0'],
+  ['Natural Earth', 'https://www.naturalearthdata.com/', 'Land shapes and city lights', 'Public domain'],
+  ['OurAirports', 'https://ourairports.com/data/', 'Airports, runways and frequencies', 'Public domain'],
+  ['Virtual Radar Server standing data', 'https://github.com/vradarserver/standing-data', 'Airline names and usual routes', 'CC0 1.0'],
+  ['Bluesky', 'https://bsky.app/', 'Posts in Northstar Wire', 'Belong to their authors'],
   ['OpenAP, TU Delft', 'https://github.com/junzis/openap', 'Drag polars and engine coefficients', 'LGPL 3.0'],
   ['Wikimedia Commons', 'https://commons.wikimedia.org/', 'Photographs', 'Per photo, below'],
 ]
@@ -35,7 +39,7 @@ export default function About() {
   const live = t.mode === 'live' && t.status === 'ok'
   const now = Date.now() / 1000
   return (
-    <Page title="About Northstar Airspace" deck="An independent engineering project about the aircraft over Toronto and Hamilton, and the physics that keeps them there.">
+    <Page title="About Northstar Airspace" deck="An independent engineering project about the aircraft over Toronto, Hamilton and the rest of the world, and the physics that keeps them there.">
       <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">
         <div className="prose !text-[17px]">
           <p>Northstar Airspace is built by <strong>Ata Ul Haye Ahmad</strong>, a Mechanical Engineering student at McMaster University in Hamilton. It is part of <strong>Northstar Intelligence</strong>.</p>

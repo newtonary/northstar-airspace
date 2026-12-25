@@ -7,25 +7,26 @@ import { DAYS } from '@/data/days'
 import { endsFor, runwayEnd } from '@/data/runways'
 import { typeOf } from '@/data/aircraft'
 import { approachTracks, dayIndex, useAsync, type ApproachRow, type DayIndex } from '@/services/archive'
+import { WorldDay } from '@/components/WorldDay'
 import { month } from '@/services/official'
 import { categories, envelope, gaps, METRICS, peakHour, profile, quality, quantile, rose, SPEEDS, unusual, usability, type Metric, type Profile } from '@/lib/analytics'
 import { clock, compass, fix, int } from '@/lib/format'
 
 const dayName = (d: string) => new Date(d + 'T12:00Z').toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
-const PART = [{ id: 'flow', label: 'Traffic flow' }, { id: 'corridor', label: 'Approach corridor' }, { id: 'climate', label: 'Runways and wind' }] as const
+const PART = [{ id: 'flow', label: 'Traffic flow' }, { id: 'corridor', label: 'Approach corridor' }, { id: 'climate', label: 'Runways and wind' }, { id: 'world', label: 'The whole world' }] as const
 
 export default function Analytics() {
-  const [part, setPart] = useState<(typeof PART)[number]['id']>('flow')
+  const [part, setPart] = useState<(typeof PART)[number]['id']>(new URLSearchParams(location.search).get('part') === 'world' ? 'world' : 'flow')
   const [day, setDay] = useState(DAYS[0]), [ap, setAp] = useState('CYYZ')
   const ix = useAsync(() => dayIndex(day), [day])
   return (
     <Page wide title="Flight Analytics" deck="Patterns that a single flight cannot show, worked out in your browser from recorded traffic and official weather readings."
-      actions={<>
+      actions={part === 'world' ? undefined : <>
         {part !== 'climate' && <select aria-label="Recorded day" className="field" value={day} onChange={(e) => setDay(e.target.value)}>{DAYS.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}</select>}
         <select aria-label="Airport" className="field" value={ap} onChange={(e) => setAp(e.target.value)}>{AIRPORTS.map((a) => <option key={a.icao} value={a.icao}>{a.short}</option>)}</select></>}>
       <Tabs tabs={PART} value={part} onChange={setPart} />
       <div className="mt-5">
-        {part === 'climate' ? <Climate ap={ap} /> : ix.error ? <Notice tone="warn">The recorded day could not be loaded. {ix.error}</Notice> : !ix.data ? <p className="py-16 text-center text-mute">Loading the day…</p> : part === 'flow' ? <Flow d={ix.data} ap={ap} /> : <Corridor d={ix.data} day={day} ap={ap} />}
+        {part === 'world' ? <WorldDay /> : part === 'climate' ? <Climate ap={ap} /> : ix.error ? <Notice tone="warn">The recorded day could not be loaded. {ix.error}</Notice> : !ix.data ? <p className="py-16 text-center text-mute">Loading the day…</p> : part === 'flow' ? <Flow d={ix.data} ap={ap} /> : <Corridor d={ix.data} day={day} ap={ap} />}
       </div>
     </Page>
   )

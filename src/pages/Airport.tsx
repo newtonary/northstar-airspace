@@ -2,7 +2,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { Ext, Page, Panel, Photo, Stat, To } from '@/components/ui'
 import { Chart } from '@/components/Chart'
 import { MapView } from '@/components/MapView'
-import { AircraftLayer } from '@/components/AircraftLayer'
+import { Fleet } from '@/components/Fleet'
 import { MetarCard } from '@/components/MetarCard'
 import { RunwayDiagram } from '@/components/RunwayDiagram'
 import { airport } from '@/data/airports'
@@ -35,7 +35,7 @@ export default function Airport() {
       <Alerts />
       <div className="grid gap-5 xl:grid-cols-[1.35fr_1fr]">
         <Photo id={a.photo} alt={a.name} ratio="16/9" />
-        <div className="panel relative h-[330px] overflow-hidden xl:h-auto xl:min-h-[330px]"><MapView key={a.icao} center={[a.lon, a.lat]} zoom={a.icao === 'CYTZ' ? 13.6 : 12.2} airports={false} landmarks label={`Map of ${a.name}`}><AircraftLayer filter={() => true} selected={null} onSelect={() => {}} onHover={() => {}} trails /></MapView></div>
+        <div className="panel relative h-[330px] overflow-hidden xl:h-auto xl:min-h-[330px]"><MapView key={a.icao} center={[a.lon, a.lat]} zoom={a.icao === 'CYTZ' ? 13.6 : 12.2} airports={false} landmarks label={`Map of ${a.name}`}><Fleet three={false} filter={() => true} selected={null} onSelect={() => {}} onHover={() => {}} trails /></MapView></div>
       </div>
       <div className="my-6 grid grid-cols-2 gap-5 border-y border-line py-5 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="ICAO and IATA" value={`${a.icao} / ${a.iata}`} /><Stat label="Elevation" value={int(a.elev)} unit={`ft (${Math.round(a.elev * 0.3048)} m)`} /><Stat label="Longest runway" value={int(rs[0].lengthFt * 0.3048)} unit={`m, ${L}`} /><Stat label="Passengers in 2025" value={a.pax.at(-1)![1] >= 1 ? a.pax.at(-1)![1].toFixed(1) : int(a.pax.at(-1)![1] * 1000)} unit={a.pax.at(-1)![1] >= 1 ? 'million' : 'thousand'} />

@@ -5,6 +5,7 @@ import { Shell } from '@/components/Shell'
 const Live = lazy(() => import('@/pages/Live'))
 const Explorer = lazy(() => import('@/pages/Explorer'))
 const Weather = lazy(() => import('@/pages/Weather'))
+const Emergencies = lazy(() => import('@/pages/Emergencies'))
 const Atc = lazy(() => import('@/pages/Atc'))
 const ArticlePage = lazy(() => import('@/pages/ArticlePage'))
 const Fuel = lazy(() => import('@/pages/Fuel'))
@@ -52,6 +53,7 @@ export default function App() {
             <Route path="/" element={<Live />} />
             <Route path="/explorer" element={<Explorer />} />
             <Route path="/weather" element={<Weather />} />
+            <Route path="/emergencies" element={<Emergencies />} />
             <Route path="/atc" element={<Atc />} />
             <Route path="/hub/fuel" element={<Fuel />} />
             <Route path="/hub/holding" element={<Holding />} />

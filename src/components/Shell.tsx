@@ -34,11 +34,11 @@ function Sidebar({ close }: { close: () => void }) {
   }, [pathname])
   return (
     <div className="relative flex h-full flex-col overflow-hidden border-r border-line bg-[#07132a]">
-      <NavLink to="/" onClick={close} className="flex items-center gap-3 px-5 pb-4 pt-5">
+      <NavLink to="/" onClick={() => { close(); dispatchEvent(new Event('northstar-home')) }} title="Bring the map home to Toronto and Hamilton" className="group flex items-center gap-3 px-5 pb-4 pt-5">
         <Star size={34} />
         <span>
           <span className="block font-serif text-[21px] leading-none">Northstar Airspace</span>
-          <span className="mt-1 block text-[13px] leading-tight text-dim">Toronto and Hamilton</span>
+          <span className="mt-1 block text-[13px] leading-tight text-dim group-hover:text-ice">Toronto and Hamilton (GTHA)</span>
         </span>
       </NavLink>
       <nav aria-label="Main" className="relative z-10 flex-1 overflow-y-auto px-3 pb-16 [mask-image:linear-gradient(#000_calc(100%-56px),transparent)]">
@@ -81,7 +81,7 @@ function SearchBox() {
   const [open, setOpen] = useState(false)
   const nav = useNavigate()
   const box = useRef<HTMLDivElement>(null)
-  const { aircraft } = useTraffic()
+  const { fleet: aircraft } = useTraffic()
   const hits = useMemo<Hit[]>(() => {
     const s = q.trim().toLowerCase()
     if (s.length < 2) return []
