@@ -14,10 +14,10 @@ This Worker passes their public data through. It runs on Cloudflare's free plan 
 
 adsb.lol allows 500 requests a day per address without a key, and Cloudflare Workers share addresses, so that allowance is sometimes already used up and the map falls back to recordings. A free key gives the relay its own allowance.
 
-1. Get one at [adsb.lol/mmb](https://www.adsb.lol/mmb). An anonymous key takes a minute and lasts a month. A key requested with a description of the project allows 1,000 requests a day.
+1. Get one at [adsb.lol/mmb](https://www.adsb.lol/mmb). An anonymous key takes a minute, lasts a month and allows 500 requests a day. A key requested with a description of the project allows 1,000 requests a day.
 2. In Cloudflare open the Worker, **Settings → Variables and Secrets → Add**, type **Secret**, name `ADSBLOL_KEY`, and paste the key. Never put it in this repository.
 
-Answers are shared between visitors: 20 to 30 seconds for the area being looked at, 3 minutes for airliners worldwide, 10 minutes for other types. One open map uses about 210 requests an hour, so 1,000 cover nearly five hours of viewing a day. People who run a receiver for adsb.lol get 7,200. If adsb.lol does not answer, the relay repeats its last good answer (60 seconds for an area, 15 to 30 minutes worldwide) and then the site plays labelled recordings.
+Answers are shared between visitors: 30 seconds for the area being looked at, 5 minutes for airliners worldwide, 15 minutes for other types. One open map uses about 140 requests an hour, so an anonymous key (500 a day) covers about three and a half hours of viewing a day, one from the request form (1,000) about seven, and one for people who run a receiver (7,200) all of it. A refused key is reported in the answer, after trying once without it. If adsb.lol does not answer, the relay repeats its last good answer (90 seconds for an area, 15 to 45 minutes worldwide) and then the site plays labelled recordings.
 
 `relay.js` is built from `index.ts` and the aircraft type list by `scripts/build_relay.sh`. Run it after changing either one. adsb.fi and OpenSky were tried as second sources, but both refuse requests from Workers.
 

@@ -36,8 +36,8 @@ Reported values carry a blue diamond and estimated values an amber ring, everywh
 
 | Data | Main source | Backups |
 | --- | --- | --- |
-| Aircraft near the map centre | adsb.lol through the relay, every 20 to 30 s | the relay's last good copy (60 s), then labelled recorded days |
-| Aircraft worldwide | adsb.lol through the relay, every 3 to 10 min | the relay's last good copy (15 to 30 min), then a recorded day worldwide |
+| Aircraft near the map centre | adsb.lol through the relay, every 30 s | the relay's last good copy (90 s), then labelled recorded days |
+| Aircraft worldwide | adsb.lol through the relay, every 5 to 15 min | the relay's last good copy (15 to 45 min), then a recorded day worldwide |
 | Base map | OpenFreeMap | GTHA map file in this repository and Natural Earth land |
 | Forecast | Open-Meteo | MET Norway, then the last forecast saved in the browser (up to a day old, with its age) |
 | Airport readings | Environment and Climate Change Canada stations, every 3 min | METAR through the relay, then a scheduled snapshot |

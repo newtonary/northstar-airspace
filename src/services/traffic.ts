@@ -63,12 +63,12 @@ export interface TrafficState {
 
 export const RADIUS_NM = 50
 const HOME = { lat: 43.55, lon: -79.65 }
-const POLL_MS = 10000
+const POLL_MS = 30_000
 const TRAIL_S = 900
 /** Days with a worldwide recording. */
 export const WORLD_DAYS = ['2026-12-22']
 /** How long an aircraft may go unreported before it is dropped, and how far it is moved along its last track. The worldwide feed comes every three minutes. */
-const LIFE = { near: 75, world: 480, day: 90, archive: 900 }
+const LIFE = { near: 105, world: 780, day: 90, archive: 900 }
 const AHEAD = { near: 40, world: 300, day: 25, archive: 0 }
 export const isHome = (lat: number, lon: number) => Math.abs(lat - HOME.lat) < 1.1 && Math.abs(lon - HOME.lon) < 1.5
 
@@ -153,7 +153,7 @@ async function poll() {
     misses = 0
     ingest(now, list)
     emit({ status: 'ok', provider: 'adsb.lol', updated: now, t: now, message: 'Live from adsb.lol' })
-    timer = setTimeout(poll, p === '/aircraft' ? POLL_MS : 20000)
+    timer = setTimeout(poll, p === '/aircraft' ? POLL_MS : 30000)
     return
   } catch { /* handled below */ }
   misses++
@@ -171,7 +171,7 @@ async function poll() {
   timer = setTimeout(poll, state.world.status === 'connecting' ? 4000 : Math.min(60000, POLL_MS * 2 ** Math.min(misses, 4)))
 }
 
-const WORLD = [['/world', 180], ['/world/other', 600], ['/mil', 600]] as const
+const WORLD = [['/world', 300], ['/world/other', 900], ['/mil', 900]] as const
 const due: Record<string, number> = {}
 /** Every aircraft in the world, in three large and slow requests. Between them aircraft are moved along their last track. */
 async function pollWorld() {

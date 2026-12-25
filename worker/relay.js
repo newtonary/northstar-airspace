@@ -93,20 +93,31 @@ var IDS = "CYYZ,CYTZ,CYHM";
 var UA = { "User-Agent": "northstar-relay/1.0" };
 var get = async (u, headers = {}) => {
   const r = await fetch(u, { headers: { ...UA, ...headers }, signal: AbortSignal.timeout(2e4) });
-  if (!r.ok) throw new Error(`${new URL(u).hostname} answered ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(`${new URL(u).hostname} answered ${r.status} ${(await r.text()).replace(/<[^>]*>|\s+/g, " ").trim().slice(0, 100)}`.trim()), { status: r.status });
   return r;
 };
 var json = async (u) => {
   const r = await get(u);
   return r.status === 204 ? [] : r.json();
 };
-var lol = (path) => async (env) => (await get(LOL + path, env.ADSBLOL_KEY ? { "x-api-key": env.ADSBLOL_KEY } : {})).body;
+var lol = (path) => async (env) => {
+  const key = env.ADSBLOL_KEY?.trim();
+  if (!key) return (await get(LOL + path)).body;
+  try {
+    return (await get(LOL + path, { "x-api-key": key })).body;
+  } catch (e) {
+    if (e.status !== 401 && e.status !== 403) throw e;
+    return get(LOL + path).then((r) => r.body, () => {
+      throw new Error("Key refused: " + e.message);
+    });
+  }
+};
 var airline = (c) => ["airliner", "regional"].includes(look(c).klass);
 var ROUTES = {
-  "/aircraft": { ttl: 20, keep: 60, load: lol("/point/43.55/-79.65/50") },
-  "/world": { ttl: 180, keep: 900, load: lol("/type/" + TYPES.filter(airline).join()) },
-  "/world/other": { ttl: 600, keep: 1800, load: lol("/type/" + TYPES.filter((c) => !airline(c)).join()) },
-  "/mil": { ttl: 600, keep: 1800, load: lol("/mil") },
+  "/aircraft": { ttl: 30, keep: 90, load: lol("/point/43.55/-79.65/50") },
+  "/world": { ttl: 300, keep: 900, load: lol("/type/" + TYPES.filter(airline).join()) },
+  "/world/other": { ttl: 900, keep: 2700, load: lol("/type/" + TYPES.filter((c) => !airline(c)).join()) },
+  "/mil": { ttl: 900, keep: 2700, load: lol("/mil") },
   "/aero": { ttl: 300, keep: 7200, load: async () => {
     const [metar, taf] = await Promise.all([json(`${AWC}/metar?ids=${IDS}&format=json`), json(`${AWC}/taf?ids=${IDS}&format=json`)]);
     return JSON.stringify({ metar, taf, fetched: Math.floor(Date.now() / 1e3) });

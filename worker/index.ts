@@ -2,15 +2,15 @@ import { TYPES, look } from '../src/data/fleet'
 
 /**
  * Northstar relay. A small Cloudflare Worker that lets a static site read public feeds that do not send CORS headers.
- *   GET /aircraft                aircraft within 50 nm of the GTHA (adsb.lol), cached for 20 s
+ *   GET /aircraft                aircraft within 50 nm of the GTHA (adsb.lol), cached for 30 s
  *   GET /aircraft?lat=51&lon=0   aircraft within 150 nm of a whole-degree point anywhere, cached for 30 s
- *   GET /world                   every airliner and regional aircraft adsb.lol can see, cached for 3 min
- *   GET /world/other             business, light, rotary and military types, cached for 10 min
- *   GET /mil                     aircraft adsb.lol marks as military, cached for 10 min
+ *   GET /world                   every airliner and regional aircraft adsb.lol can see, cached for 5 min
+ *   GET /world/other             business, light, rotary and military types, cached for 15 min
+ *   GET /mil                     aircraft adsb.lol marks as military, cached for 15 min
  *   GET /aero                    METAR and TAF for CYYZ, CYTZ and CYHM (aviationweather.gov), cached for 5 min
  * Routes are fixed and coordinates are whole numbers, so it cannot be used as an open proxy. It stores nothing.
  * adsb.lol limits each address to 500 requests a day and Workers share addresses, so it needs a free key in the secret ADSBLOL_KEY
- * (1,000 a day, or 7,200 for people who run a receiver for them). The cache times above are set to stay inside that.
+ * (500 a day for an anonymous key, 1,000 for one requested by form, 7,200 for people who run a receiver for them). The cache times above are set to stay inside that.
  */
 /** Sites that may read the relay unless ALLOWED_ORIGINS says otherwise. */
 const ORIGINS = 'https://newtonary.github.io,http://localhost:5173,http://localhost:4173'
@@ -25,20 +25,28 @@ const UA = { 'User-Agent': 'northstar-relay/1.0' }
 
 const get = async (u: string, headers: Record<string, string> = {}) => {
   const r = await fetch(u, { headers: { ...UA, ...headers }, signal: AbortSignal.timeout(20000) })
-  if (!r.ok) throw new Error(`${new URL(u).hostname} answered ${r.status}`)
+  if (!r.ok) throw Object.assign(new Error(`${new URL(u).hostname} answered ${r.status} ${(await r.text()).replace(/<[^>]*>|\s+/g, ' ').trim().slice(0, 100)}`.trim()), { status: r.status })
   return r
 }
 const json = async (u: string): Promise<any> => { const r = await get(u); return r.status === 204 ? [] : r.json() }
 /** Passed on as it arrives: the worldwide answers are several megabytes and a free Worker has little time to read them. */
-const lol = (path: string) => async (env: Env) => (await get(LOL + path, env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {})).body!
+const lol = (path: string) => async (env: Env) => {
+  const key = env.ADSBLOL_KEY?.trim()
+  if (!key) return (await get(LOL + path)).body!
+  try { return (await get(LOL + path, { 'x-api-key': key })).body! } catch (e: any) {
+    // A key that has expired is refused. The allowance without a key may still have room.
+    if (e.status !== 401 && e.status !== 403) throw e
+    return get(LOL + path).then((r) => r.body!, () => { throw new Error('Key refused: ' + e.message) })
+  }
+}
 
 const airline = (c: string) => ['airliner', 'regional'].includes(look(c).klass)
 interface Route { ttl: number; keep: number; load: (env: Env) => Promise<BodyInit> }
 const ROUTES: Record<string, Route> = {
-  '/aircraft': { ttl: 20, keep: 60, load: lol('/point/43.55/-79.65/50') },
-  '/world': { ttl: 180, keep: 900, load: lol('/type/' + TYPES.filter(airline).join()) },
-  '/world/other': { ttl: 600, keep: 1800, load: lol('/type/' + TYPES.filter((c) => !airline(c)).join()) },
-  '/mil': { ttl: 600, keep: 1800, load: lol('/mil') },
+  '/aircraft': { ttl: 30, keep: 90, load: lol('/point/43.55/-79.65/50') },
+  '/world': { ttl: 300, keep: 900, load: lol('/type/' + TYPES.filter(airline).join()) },
+  '/world/other': { ttl: 900, keep: 2700, load: lol('/type/' + TYPES.filter((c) => !airline(c)).join()) },
+  '/mil': { ttl: 900, keep: 2700, load: lol('/mil') },
   '/aero': { ttl: 300, keep: 7200, load: async () => { const [metar, taf] = await Promise.all([json(`${AWC}/metar?ids=${IDS}&format=json`), json(`${AWC}/taf?ids=${IDS}&format=json`)]); return JSON.stringify({ metar, taf, fetched: Math.floor(Date.now() / 1000) }) } },
 }
 /** The route for an address, and the name its answer is stored under. */
