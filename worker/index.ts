@@ -4,6 +4,9 @@
  *   GET /aero      METAR and TAF for CYYZ, CYTZ and CYHM (aviationweather.gov), cached for 5 min
  * The area and stations are fixed so that it cannot be used as an open proxy. It holds no secrets and stores nothing.
  */
+/** Sites that may read the relay unless ALLOWED_ORIGINS says otherwise. */
+const ORIGINS = 'https://newtonary.github.io,http://localhost:5173,http://localhost:4173'
+
 interface Env { ALLOWED_ORIGINS?: string }
 interface Ctx { waitUntil(p: Promise<unknown>): void }
 
@@ -37,7 +40,7 @@ export const allowed = (origin: string | null, list = '') => {
 export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
     const url = new URL(req.url), route = ROUTES[url.pathname]
-    const origin = allowed(req.headers.get('Origin'), env.ALLOWED_ORIGINS)
+    const origin = allowed(req.headers.get('Origin'), env.ALLOWED_ORIGINS ?? ORIGINS)
     const cors: Record<string, string> = { Vary: 'Origin', ...(origin && { 'Access-Control-Allow-Origin': origin }) }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' } })
     if (req.method !== 'GET' || !route) return Response.json({ error: 'Use GET /aircraft or GET /aero' }, { status: 404, headers: cors })
