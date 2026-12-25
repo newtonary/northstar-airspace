@@ -1,13 +1,13 @@
 /**
  * Northstar relay. A small Cloudflare Worker that lets a static site read two public feeds that do not send CORS headers.
- *   GET /aircraft  aircraft within 50 nm of the GTA (adsb.lol, ODbL), cached for 8 s
+ *   GET /aircraft  aircraft within 50 nm of the GTA (adsb.lol, or adsb.fi if it does not answer), cached for 8 s
  *   GET /aero      METAR and TAF for CYYZ, CYTZ and CYHM (aviationweather.gov), cached for 5 min
  * The area and stations are fixed so that it cannot be used as an open proxy. It holds no secrets and stores nothing.
  */
 interface Env { ALLOWED_ORIGINS?: string }
 interface Ctx { waitUntil(p: Promise<unknown>): void }
 
-const AIRCRAFT = 'https://api.adsb.lol/v2/point/43.55/-79.65/50'
+const AIRCRAFT = [['adsb.lol', 'https://api.adsb.lol/v2/point/43.55/-79.65/50'], ['adsb.fi', 'https://opendata.adsb.fi/api/v3/lat/43.55/lon/-79.65/dist/50']]
 const AWC = 'https://aviationweather.gov/api/data'
 const IDS = 'CYYZ,CYTZ,CYHM'
 const UA = { 'User-Agent': 'northstar-relay/1.0' }
@@ -18,8 +18,13 @@ const get = async (u: string) => {
   if (!r.ok) throw new Error(`${new URL(u).hostname} answered ${r.status}`)
   return r.json()
 }
+const aircraft = async () => {
+  let last: unknown
+  for (const [source, u] of AIRCRAFT) try { return { ...(await get(u)) as object, source } } catch (e) { last = e }
+  throw last
+}
 const ROUTES: Record<string, { ttl: number; load: () => Promise<unknown> }> = {
-  '/aircraft': { ttl: 8, load: () => get(AIRCRAFT) },
+  '/aircraft': { ttl: 8, load: aircraft },
   '/aero': { ttl: 300, load: async () => { const [metar, taf] = await Promise.all([get(`${AWC}/metar?ids=${IDS}&format=json`), get(`${AWC}/taf?ids=${IDS}&format=json`)]); return { metar, taf, fetched: Math.floor(Date.now() / 1000) } } },
 }
 

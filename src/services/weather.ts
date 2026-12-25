@@ -59,6 +59,7 @@ function start() {
   setInterval(() => { if (!document.hidden) load() }, 600_000)
 }
 export const useWeather = () => useSyncExternalStore((f) => { subs.add(f); start(); return () => { subs.delete(f) } }, () => state)
+export const getWeather = () => state
 export const reloadWeather = () => { emit({ loading: true }); return load() }
 
 /** Vector interpolation of forecast wind to an altitude in feet. */
@@ -102,8 +103,8 @@ async function loadAero() {
   const r = (getSettings().relay || import.meta.env.VITE_RELAY_URL || '').replace(/\/$/, '')
   const snap = import.meta.env.VITE_SNAPSHOT_URL
   const tries = [
-    ...(r ? [{ name: 'aviationweather.gov through your relay', url: `${r}/aero` }] : []),
-    ...(snap ? [{ name: 'aviationweather.gov, scheduled snapshot', url: `${snap}/aero.json?${Math.floor(Date.now() / 300000)}` }] : []),
+    ...(r ? [{ name: 'aviationweather.gov', url: `${r}/aero` }] : []),
+    ...(snap ? [{ name: 'aviationweather.gov, scheduled snapshot', url: `${snap}?${Math.floor(Date.now() / 300000)}` }] : []),
   ]
   for (const s of tries) {
     try {

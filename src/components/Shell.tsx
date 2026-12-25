@@ -5,8 +5,8 @@ import { GROUPS, TOP } from '@/data/nav'
 import { ARTICLES } from '@/data/articles'
 import { AIRCRAFT } from '@/data/aircraft'
 import { setSettings, useSettings } from '@/lib/settings'
-import { clock, TZ } from '@/lib/format'
 import { useTraffic } from '@/services/traffic'
+import { Clock } from './Clock'
 import { NightScene, Skyline, Snow, Star } from './Sky'
 
 function Switch({ on, set, label, icon: Icon }: { on: boolean; set: (v: boolean) => void; label: string; icon: typeof Wind }) {
@@ -114,17 +114,6 @@ function SearchBox() {
           )) : <p className="px-3 py-2 text-mute">No matches for “{q}”.</p>}
         </div>
       )}
-    </div>
-  )
-}
-
-function Clock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => { const i = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(i) }, [])
-  return (
-    <div className="hidden text-right text-[13px] leading-tight md:block">
-      <div className="text-[15px]">{clock(now, true)} <span className="text-dim">Toronto</span></div>
-      <div className="text-dim">{now.toLocaleDateString('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}, {now.toISOString().slice(11, 16)}Z</div>
     </div>
   )
 }

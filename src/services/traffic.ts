@@ -42,7 +42,6 @@ export interface TrafficState {
 }
 
 export const RADIUS_NM = 50
-const CENTRE = { lat: 43.62, lon: -79.65 }
 const POLL_MS = 8000
 const TRAIL_S = 900
 
@@ -70,7 +69,7 @@ export function inferFlow(p: Pt): Aircraft['flow'] {
 }
 const nearest = (p: Pt, max: number) => AIRPORTS.find((a) => distNm(p.lat, p.lon, a.lat, a.lon) < max)?.icao
 
-/** airplanes.live, adsb.lol and adsb.fi all serve the readsb "v2" JSON shape. */
+/** adsb.lol and adsb.fi both serve the readsb "v2" JSON shape. */
 export function parseV2(j: any): { now: number; list: Aircraft[] } {
   const now = (j.now ?? Date.now()) / (j.now > 1e11 || !j.now ? 1000 : 1)
   const num = (v: unknown) => (typeof v === 'number' ? v : undefined)
@@ -94,8 +93,7 @@ const relay = () => (getSettings().relay || import.meta.env.VITE_RELAY_URL || ''
 const feeds = () => {
   const r = relay()
   return [
-    ...(r ? [{ name: 'adsb.lol through your relay', url: `${r}/aircraft` }] : []),
-    { name: 'airplanes.live', url: `https://api.airplanes.live/v2/point/${CENTRE.lat}/${CENTRE.lon}/${RADIUS_NM}` },
+    ...(r ? [{ name: 'adsb.lol', url: `${r}/aircraft` }] : []),
   ]
 }
 
@@ -121,11 +119,13 @@ async function poll() {
     try {
       const r = await fetch(f.url, { signal: AbortSignal.timeout(7000), cache: 'no-store' })
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
-      const { now, list: ac } = parseV2(await r.json())
+      const j = await r.json()
+      const { now, list: ac } = parseV2(j)
       if (state.mode !== 'live') return
       ingest(now, ac)
       good = f.name; misses = 0
-      emit({ status: 'ok', provider: f.name, updated: now, t: now, message: `Live from ${f.name}` })
+      const provider = typeof j.source === 'string' ? j.source : f.name
+      emit({ status: 'ok', provider, updated: now, t: now, message: `Live from ${provider}` })
       timer = setTimeout(poll, POLL_MS)
       return
     } catch { /* try the next feed */ }
@@ -133,7 +133,7 @@ async function poll() {
   misses++
   // Nothing answered: show real recorded traffic instead, clearly labelled, and keep the map useful.
   if (!hist.size && !chosen) {
-    startRecorded(DAYS[0], 'The live feed did not answer, so this is recorded traffic.')
+    startRecorded(DAYS[0], relay() ? 'The live feed did not answer, so this is recorded traffic.' : 'The live feed is not connected, so this is recorded traffic.')
     return
   }
   emit({ status: 'down', message: 'The live feed is not answering. Retrying.' })
