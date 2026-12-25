@@ -249,7 +249,7 @@ export default function Live() {
             <button className="btn !bg-[#0b1a30]/90" aria-expanded={menu === 'filter'} data-on={active} onClick={() => setMenu(menu === 'filter' ? null : 'filter')}><ListFilter size={16} />Filter{active && ' on'}</button>
             <button className="btn !bg-[#0b1a30]/90" aria-expanded={menu === 'layers'} onClick={() => setMenu(menu === 'layers' ? null : 'layers')}><Layers size={16} />Layers</button>
             <button className="btn !bg-[#0b1a30]/90" title="Return to Toronto and Hamilton" onClick={() => dispatchEvent(new Event('northstar-home'))}><House size={16} />GTHA</button>
-            <button className="btn !bg-[#0b1a30]/90" title="See the whole world" onClick={() => { put('at', null); setTimeout(() => put('at', `30,-30,${innerWidth < 700 ? 0.7 : 1.9}`)) }}><Globe size={16} />World</button>
+            <button className="btn !bg-[#0b1a30]/90" title="See the whole world" onClick={() => { if (t.mode === 'live' && t.world.status === 'down') startRecorded(WORLD_DAYS[0], 'The worldwide live feed is not answering, so this is recorded traffic.'); put('at', null); setTimeout(() => put('at', `30,-30,${innerWidth < 700 ? 0.7 : 1.9}`)) }}><Globe size={16} />World</button>
             <button className="btn !bg-[#0b1a30]/90 max-md:hidden" aria-pressed={paths} onClick={() => { setPaths(!paths); if (!paths) dispatchEvent(new Event('northstar-home')) }}><RouteIcon size={16} />Day paths</button>
             {three && s.motion && <button className="btn !bg-[#0b1a30]/90 max-md:hidden" aria-pressed={orbit} onClick={() => { setOrbit(!orbit); setFollow(false) }}><Rotate3d size={16} />Orbit</button>}
           </div>
