@@ -1,0 +1,128 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { X } from 'lucide-react'
+import { Chart } from './Chart'
+import { Estimated, Notice, Photo, Reported, Stat, Tabs } from './ui'
+import { WindTriangle } from '@/widgets/WindTriangle'
+import type { Aircraft } from '@/services/traffic'
+import { useTraffic } from '@/services/traffic'
+import { recordedFlights } from '@/services/recorder'
+import { useWeather, windAt } from '@/services/weather'
+import { airVector, bankFromRate, casToTas, isa, pathAngle, turnRadius } from '@/lib/aero'
+import { classify, trackRate, type Flight } from '@/lib/flight'
+import { distNm, FT_M, KT_MS } from '@/lib/geo'
+import { fuelPoint, landingMass, typicalMass, uncertainty } from '@/lib/fuel'
+import { isExact, typeOf } from '@/data/aircraft'
+import { airport } from '@/data/airports'
+import { endsFor } from '@/data/runways'
+import { ago, clock, compass, deg3, fix, int, signed } from '@/lib/format'
+
+const TABS = [{ id: 'overview', label: 'Overview' }, { id: 'dynamics', label: 'Flight dynamics' }, { id: 'estimates', label: 'Estimates' }, { id: 'history', label: 'History' }, { id: 'weather', label: 'Weather' }] as const
+type Tab = (typeof TABS)[number]['id']
+const SQ: Record<string, string> = { '7500': 'unlawful interference code', '7600': 'radio failure code', '7700': 'general emergency code', '1200': 'VFR code' }
+
+export function AircraftPanel({ a, close }: { a: Aircraft; close: () => void }) {
+  const [tab, setTab] = useState<Tab>('overview')
+  const t = useTraffic()
+  const { aloft } = useWeather()
+  const type = typeOf(a.type)
+  const hist = a.trail
+  const t0 = a.t
+  const mins = (f: (p: Aircraft['trail'][0]) => number) => hist.map((p) => [(p.t - t0) / 60, f(p)] as [number, number])
+  const rates = useMemo(() => trackRate(hist), [hist])
+  const rate = rates.at(-1) ?? 0
+  const v = a.gs * KT_MS
+  const bank = bankFromRate(a.tas ? a.tas * KT_MS : v, rate)
+  const gamma = pathAngle(a.vr, a.gs)
+  // The forecast only describes today, so it is not applied to recorded days.
+  const fw = t.mode === 'live' ? windAt(a.alt, aloft) : null
+  const wind = a.ws !== undefined && a.wd !== undefined ? { ws: a.ws, wd: a.wd, src: 'reported' as const } : fw ? { ...fw, src: 'forecast' as const } : null
+  const iasTas = a.ias ? casToTas(a.ias, a.alt) : undefined
+  const tas = a.tas ?? iasTas ?? (wind ? airVector(a.gs, a.trk, wind.ws, wind.wd).tas : undefined)
+  const tasSrc = a.tas ? 'reported over Mode S' : iasTas ? 'computed from reported indicated airspeed' : wind ? 'ground vector minus forecast wind' : ''
+  const air = isa(a.alt * FT_M)
+  const mass = type ? (a.flow.kind === 'arrival' ? landingMass(type) : typicalMass(type)) : 0
+  const fp = type && !a.ground ? fuelPoint(type, mass, tas ?? a.gs, a.alt, a.vr) : null
+  const ap = a.flow.ap && airport(a.flow.ap)
+  const phase = useMemo(() => {
+    if (a.flow.kind !== 'arrival' || !a.flow.ap) return null
+    const ends = endsFor(a.flow.ap)
+    return ends.map((r) => classify(a, r)).find((p) => p === 'final') ?? null
+  }, [a])
+  const vPower = hist.map((p) => [(p.t - t0) / 60, p.alt * FT_M + (p.gs * KT_MS) ** 2 / 2 / 9.80665] as [number, number])
+  return (
+    <aside className="panel enter absolute inset-x-2 bottom-2 z-30 flex max-h-[62%] flex-col !bg-[#0b1a30]/95 md:inset-x-auto md:bottom-auto md:right-3 md:top-3 md:max-h-[calc(100%-24px)] md:w-[392px]" aria-label="Selected aircraft">
+      <div className="flex items-start justify-between gap-3 p-4 pb-2">
+        <div><h2 className="text-[25px]">{a.cs || a.reg || a.hex.toUpperCase()}</h2><div className="text-[14px] text-mute">{type ? type.name : a.desc || a.type || 'Type not reported'}{a.reg && `, ${a.reg}`}</div></div>
+        <div className="flex items-center gap-2"><span className="rounded-md bg-accent/20 px-2 py-0.5 text-[13px]" title="Inferred from altitude and track">{phase ? 'On final' : { arrival: 'Arriving', departure: 'Departing', overflight: a.alt > 16000 ? 'Overflight' : 'Local', ground: 'On ground' }[a.flow.kind]}{ap && ` ${ap.iata}`}</span>
+          <button className="btn !min-h-0 !p-1.5" aria-label="Close" onClick={close}><X size={16} /></button></div>
+      </div>
+      <div className="px-4"><Tabs tabs={TABS} value={tab} onChange={setTab} /></div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        {tab === 'overview' && <>
+          {type?.photo && <Photo id={type.photo} alt={type.name} ratio="2/1" caption={type.photoNote ?? (isExact(type, a.type) ? 'Type photo, not this aircraft.' : `Family photo: ${type.name}.`)} className="mb-3" />}
+          <div className="grid grid-cols-3 gap-x-3 gap-y-3">
+            <Stat label="Altitude" value={a.ground ? 'Ground' : int(a.alt)} unit={a.ground ? '' : 'ft'} /><Stat label="Ground speed" value={int(a.gs)} unit="kt" /><Stat label="Track" value={deg3(a.trk)} />
+            <Stat label="Vertical rate" value={signed(a.vr)} unit="ft/min" /><Stat label="Squawk" value={a.squawk ?? 'n/a'} note={a.squawk ? SQ[a.squawk] : undefined} /><Stat label="ICAO address" value={a.hex.toUpperCase()} />
+            <Stat label="Registration" value={a.reg || 'n/a'} /><Stat label="Type code" value={a.type || 'n/a'} />{ap && <Stat label={`To ${ap.short}`} value={fix(distNm(a.lat, a.lon, ap.lat, ap.lon), 1)} unit="nm" est />}
+          </div>
+          <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[13px] text-dim">
+            <p><Reported>Reported {clock(a.t, true)}, {ago(t.t - a.t)}</Reported></p>
+            <p>The moving icon between reports is {t.mode === 'live' ? 'projected along the last track for up to 25 s' : 'interpolated between recorded positions'}. Blue dots on the trail are the reported positions; the dashed amber line is the next 90 s at the current track and speed.</p>
+            <p>Altitude is pressure altitude (1013.25 hPa).</p>
+          </div>
+          {type && <Link className="btn mt-3" to={`/database/${type.id}`}>About the {type.name}</Link>}
+        </>}
+        {tab === 'dynamics' && <>
+          <div className="grid grid-cols-3 gap-3">
+            <Stat label="Track rate" value={fix(rate, 2)} unit="°/s" est /><Stat label="Bank needed" value={Math.abs(rate) < 0.1 ? 'level' : `${fix(Math.abs(bank), 0)}° ${bank > 0 ? 'right' : 'left'}`} est />
+            <Stat label="Roll reported" value={a.roll === undefined ? 'not sent' : `${fix(Math.abs(a.roll), 0)}° ${a.roll > 1 ? 'right' : a.roll < -1 ? 'left' : ''}`} />
+            <Stat label="Turn radius" value={Math.abs(bank) > 3 ? fix(turnRadius(v, Math.abs(bank)) / 1000, 1) : 'n/a'} unit={Math.abs(bank) > 3 ? 'km' : ''} est /><Stat label="Path angle" value={fix(gamma, 1)} unit="°" est /><Stat label="Load factor" value={fix(1 / Math.cos((bank * Math.PI) / 180), 2)} unit="g" est />
+          </div>
+          {hist.length > 3 ? <div className="mt-4 space-y-4">
+            <div><div className="lab mb-1">Altitude, ft (minutes before the last report)</div><Chart label="Altitude history" height={130} series={[{ name: 'Altitude', data: mins((p) => p.alt), area: true }]} yFmt={(x) => int(x)} xFmt={(x) => `${+x.toFixed(1)}`} /></div>
+            <div><div className="lab mb-1">Ground speed, kt</div><Chart label="Ground speed history" height={120} series={[{ name: 'Ground speed', data: mins((p) => p.gs) }]} yFmt={(x) => int(x)} xFmt={(x) => `${+x.toFixed(1)}`} /></div>
+            <div><div className="lab mb-1">Specific energy height, m (estimated)</div><Chart label="Energy height" height={120} series={[{ name: 'Energy height', data: vPower, color: '#cc7d2a' }]} yFmt={(x) => int(x)} xFmt={(x) => `${+x.toFixed(1)}`} /><p className="mt-1 text-[13px] text-dim">h + V²/2g. If it falls, the aircraft is losing energy to drag faster than thrust replaces it.</p></div>
+          </div> : <p className="mt-4 text-mute">Collecting positions. Charts appear after a few reports.</p>}
+          <p className="mt-3 text-[13px] text-dim">Bank assumes a coordinated turn in still air. On recorded Pearson arrivals this estimate differed from the roll angle aircraft reported by about 4° (root mean square).</p>
+        </>}
+        {tab === 'estimates' && (type && fp ? <>
+          <div className="mb-3"><Estimated>Model output. None of this is transmitted by the aircraft.</Estimated></div>
+          <div className="grid grid-cols-2 gap-3">
+            <Stat label="Fuel flow" value={int(fp.ff * 3600)} unit={`kg/h ± ${uncertainty(type)}%`} est /><Stat label="Net thrust" value={fix(Math.max(0, fp.thrust) / 1000, 0)} unit="kN" est />
+            <Stat label="Mach number" value={a.mach ? fix(a.mach, 3) : fix(fp.mach, 2)} est={!a.mach} note={a.mach ? 'reported' : undefined} /><Stat label="Lift-to-drag ratio" value={fix(fp.ld, 1)} est note="clean wing" />
+            <Stat label="Lift coefficient" value={fix(fp.cl, 2)} est /><Stat label="Assumed mass" value={fix(mass / 1000, 1)} unit="t" est note="actual weight is not broadcast" />
+            <Stat label="Reynolds number" value={fix((air.rho * fp.mach * air.a * (type.area / type.span)) / air.mu / 1e6, 0)} unit="million" est note="mean geometric chord" /><Stat label="Air density" value={fix(air.rho, 3)} unit="kg/m³" est note="standard atmosphere" />
+          </div>
+          <p className="mt-4 text-[13px] text-dim">Uses {tas ? `airspeed ${tasSrc}` : 'ground speed as a stand-in for airspeed'}, a parabolic drag polar{type.proxy && ` (${type.proxy})`}, and engine data for {type.engines.model}. Fuel remaining and endurance cannot be known from ADS-B, so they are not shown.</p>
+          <Link className="btn mt-3" to={`/hub/fuel?type=${type.id}`}>Open the fuel model</Link>
+        </> : <Notice>{a.ground ? 'Estimates start once the aircraft is airborne.' : `There is no performance model here for ${a.type || 'an unreported type'}.`}</Notice>)}
+        {tab === 'history' && <History a={a} />}
+        {tab === 'weather' && <>
+          {wind ? <>
+            <div className="mb-2">{wind.src === 'reported' ? <Reported>Wind reported by this aircraft</Reported> : <Estimated>Wind from the Open-Meteo forecast at this altitude</Estimated>}</div>
+            <WindTriangle gs={a.gs} trk={a.trk} ws={wind.ws} wd={wind.wd} tas={a.tas} />
+            <div className="mt-3 grid grid-cols-3 gap-3">
+              <Stat label="Wind" value={`${deg3(wind.wd)} ${int(wind.ws)}`} unit="kt" /><Stat label={airVector(a.gs, a.trk, wind.ws, wind.wd).headwind >= 0 ? 'Headwind' : 'Tailwind'} value={int(Math.abs(airVector(a.gs, a.trk, wind.ws, wind.wd).headwind))} unit="kt" est />
+              <Stat label="True airspeed" value={int(tas)} unit="kt" est={!a.tas} note={tasSrc} />
+            </div></> : <Notice>{t.mode === 'recorded' ? 'This recorded track does not carry wind reports, and today’s forecast does not apply to a past day.' : 'No wind information at this altitude yet.'}</Notice>}
+          <p className="mt-4 text-[13px] text-dim">ADS-B carries ground speed, not airspeed. <Link className="link" to="/articles/ground-speed-versus-airspeed">Why the two differ</Link>{wind && `. The wind is blowing toward the ${compass(wind.wd + 180)}.`}</p>
+        </>}
+      </div>
+    </aside>
+  )
+}
+
+function History({ a }: { a: Aircraft }) {
+  const [past, setPast] = useState<Flight[] | null>(null)
+  useEffect(() => { let on = true; recordedFlights().then((f) => on && setPast(f.filter((x) => x.hex === a.hex).sort((x, y) => y.pts[0].t - x.pts[0].t))); return () => { on = false } }, [a.hex])
+  const p = a.trail
+  return <>
+    <h3 className="text-[18px]">This track</h3>
+    <p className="mt-1 text-[14px] text-mute">{p.length} reported positions from {clock(p[0]?.t ?? a.t)} to {clock(a.t)}.</p>
+    <div className="mt-2 max-h-[230px] overflow-y-auto"><table className="data"><thead><tr><th>Time</th><th>Altitude</th><th>Speed</th><th>Track</th><th>Rate</th></tr></thead><tbody>{p.slice(-40).reverse().map((q) => <tr key={q.t}><td>{clock(q.t, true)}</td><td>{q.ground ? 'ground' : int(q.alt)}</td><td>{int(q.gs)}</td><td>{deg3(q.trk)}</td><td>{signed(q.vr)}</td></tr>)}</tbody></table></div>
+    <h3 className="mt-5 text-[18px]">Seen before by this browser</h3>
+    {past?.length ? <ul className="mt-1 text-[14px]">{past.slice(0, 12).map((f) => <li key={f.pts[0].t} className="border-b border-line py-1.5">{new Date(f.pts[0].t * 1000).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' })}, {clock(f.pts[0].t)} to {clock(f.pts.at(-1)!.t)}: {f.cs || 'no callsign'}</li>)}</ul>
+      : <p className="mt-1 text-[14px] text-mute">{past ? 'No earlier flights. While the live map is open, tracks below 15,000 ft are kept in this browser for three days.' : 'Checking…'}</p>}
+  </>
+}
