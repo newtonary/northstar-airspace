@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Plane } from 'lucide-react'
 import photos from '@/data/photos.json'
 import remote from '../../scripts/photos.list.json'
 import { asset } from '@/lib/format'
@@ -87,11 +88,13 @@ export function Photo({ id, alt, className = '', ratio = '16/9', caption, credit
   if (!file) return null
   const page = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file.replace(/ /g, '_'))}`
   const src = local ? asset(`photos/${id}.webp`) : `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file)}?width=1280`
+  // A photograph that cannot be loaded should not leave a large hole in the page.
+  if (!ok && credit) return <p className={className + ' text-[14px] text-dim'}>Photograph not loaded. <a className="link" href={page} target="_blank" rel="noreferrer">See it on Wikimedia Commons</a></p>
   return (
     <figure className={className}>
       <div className="overflow-hidden rounded-xl bg-[#0b1a30]" style={{ aspectRatio: ratio }}>
         {ok ? <img src={src} alt={alt} loading="lazy" className="h-full w-full object-cover" onError={() => setOk(false)} />
-          : <div className="grid h-full place-items-center p-4 text-center text-[14px] text-mute">{credit ? <a className="link" href={page} target="_blank" rel="noreferrer">Photo unavailable here. View it on Wikimedia Commons</a> : 'Photo unavailable'}</div>}
+          : <div className="grid h-full place-items-center bg-gradient-to-br from-[#12294b] to-[#0a1830]"><Plane size={44} strokeWidth={1} className="text-ice/40" aria-label="Photograph not loaded" /></div>}
       </div>
       {(caption || credit) && <figcaption className="mt-1.5 text-[13px] leading-snug text-dim">{caption && <span className="text-mute">{caption} </span>}
         {credit && <a href={page} target="_blank" rel="noreferrer" className="hover:text-ice">Photo: {c?.author || 'Wikimedia Commons'}{c?.license && `, ${c.license}`}</a>}</figcaption>}

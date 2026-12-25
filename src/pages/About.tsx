@@ -57,8 +57,8 @@ export default function About() {
       <div id="settings" className="scroll-mt-6 pt-5"><Panel title="Settings">
         <div className="grid gap-8 lg:grid-cols-2">
           <div className="space-y-3">
-            <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[#4aa8f0]" checked={s.winter} onChange={(e) => setSettings({ winter: e.target.checked })} /><span>Winter Mode<span className="block text-[14px] text-mute">Snow, frost and mountain scenery. Off gives the plain night theme.</span></span></label>
-            <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" className="h-4 w-4 accent-[#4aa8f0]" checked={s.motion} onChange={(e) => setSettings({ motion: e.target.checked })} /><span>Motion<span className="block text-[14px] text-mute">Falling snow, gliding aircraft and flow animations. Off updates everything in steps. It starts off if your device asks for reduced motion.</span></span></label>
+            <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[#4aa8f0]" checked={s.winter} onChange={(e) => setSettings({ winter: e.target.checked })} /><span>Winter Mode<span className="block text-[14px] text-mute">Snow, frost and mountain scenery. Off gives the plain night theme.</span></span></label>
+            <label className="flex cursor-pointer items-center gap-3"><input type="checkbox" className="h-4 w-4 shrink-0 accent-[#4aa8f0]" checked={s.motion} onChange={(e) => setSettings({ motion: e.target.checked })} /><span>Motion<span className="block text-[14px] text-mute">Falling snow, gliding aircraft and flow animations. Off updates everything in steps. It starts off if your device asks for reduced motion.</span></span></label>
             <button className="btn" onClick={() => clearRecorded().then(() => setMsg('Arrivals recorded by this browser were deleted.'), () => setMsg('This browser does not allow storage.'))}>Delete arrivals recorded by this browser</button>
           </div>
           <div>

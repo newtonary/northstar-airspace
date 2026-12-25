@@ -14,7 +14,7 @@ export function parse(src: string): Doc {
   const renderer = new marked.Renderer()
   renderer.heading = function ({ tokens, depth }) {
     const html = this.parser.parseInline(tokens), id = slug(html)
-    toc.push({ id, text: html.replace(/@@M\d+@@/g, '').replace(/<[^>]+>/g, ''), depth })
+    toc.push({ id, text: html.replace(/@@M\d+@@/g, '').replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'), depth })
     return `<h${depth} id="${id}">${html}</h${depth}>`
   }
   const table = renderer.table

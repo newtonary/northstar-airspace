@@ -41,7 +41,7 @@ function Sidebar({ close }: { close: () => void }) {
           <span className="mt-1 block text-[13px] leading-tight text-dim">Toronto and Hamilton</span>
         </span>
       </NavLink>
-      <nav aria-label="Main" className="relative z-10 flex-1 overflow-y-auto px-3 pb-4">
+      <nav aria-label="Main" className="relative z-10 flex-1 overflow-y-auto px-3 pb-16 [mask-image:linear-gradient(#000_calc(100%-56px),transparent)]">
         {TOP.map(({ to, label, icon: Icon }) => (
           <NavLink key={to} to={to} end={to === '/'} className={item} onClick={close}><Icon size={17} className="text-ice" />{label}</NavLink>
         ))}
@@ -133,9 +133,9 @@ function FeedBadge() {
   const t = useTraffic()
   const live = t.mode === 'live' && t.status === 'ok'
   return (
-    <NavLink to="/about#data" className="btn !min-h-[32px] text-[13px]" title={t.message}>
+    <NavLink to="/about#data" className="btn !min-h-[32px] shrink-0 text-[13px]" title={t.message}>
       {live ? <span className="live-dot" /> : <span className="h-2 w-2 rounded-full bg-est" />}
-      {live ? 'Live' : t.mode === 'recorded' ? 'Recorded traffic' : 'Connecting'}
+      {live ? 'Live' : t.mode === 'recorded' ? <>Recorded<span className="-ml-[3px] hidden sm:inline"> traffic</span></> : 'Connecting'}
     </NavLink>
   )
 }
@@ -145,8 +145,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation()
   const map = pathname === '/'
   return (
-    <div className="flex h-full">
-      <aside className="hidden w-[266px] shrink-0 lg:block"><Sidebar close={() => {}} /></aside>
+    <div className="shell flex h-full">
+      <aside data-noprint className="hidden w-[266px] shrink-0 lg:block"><Sidebar close={() => {}} /></aside>
       {menu && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button aria-label="Close menu" className="absolute inset-0 bg-black/60" onClick={() => setMenu(false)} />
@@ -155,16 +155,16 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       )}
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <header className="relative z-40 flex h-[60px] shrink-0 items-center gap-3 border-b border-line bg-[#07132a]/90 px-3 sm:px-5">
+        <header data-noprint className="relative z-40 flex h-[60px] shrink-0 items-center gap-3 border-b border-line bg-[#07132a]/90 px-3 sm:px-5">
           <button className="btn !px-2 lg:hidden" aria-label="Open menu" onClick={() => setMenu(true)}><Menu size={18} /></button>
           <SearchBox />
-          <div className="flex-1" />
+          <div className="hidden flex-1 sm:block" />
           <FeedBadge />
           <Clock />
           <NavLink to="/about#settings" className="btn hidden !px-2 sm:inline-flex" aria-label="Data settings"><Settings2 size={17} /></NavLink>
         </header>
         <main id="main" className={'relative flex-1 ' + (map ? 'overflow-hidden' : 'overflow-y-auto')}>
-          {!map && <div className="pointer-events-none sticky top-0 z-0 -mb-[100dvh] h-[100dvh] overflow-hidden"><NightScene star={false} className="opacity-70 [mask-image:linear-gradient(#000_55%,rgb(0_0_0/.22)_75%)]" /><Snow density={0.5} /></div>}
+          {!map && <div data-noprint className="pointer-events-none sticky top-0 z-0 -mb-[100dvh] h-[100dvh] overflow-hidden"><NightScene star={false} className="opacity-70 [mask-image:linear-gradient(#000_55%,rgb(0_0_0/.22)_75%)]" /><Snow density={0.5} /></div>}
           <div className={map ? 'h-full' : 'relative z-10 flex min-h-full flex-col'}>
             {children}
             {!map && <Footer />}

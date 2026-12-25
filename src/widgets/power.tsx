@@ -91,9 +91,12 @@ export function climbThrust(a: AircraftType, altFt: number, tasKt: number) {
 /** Best steady rate of climb (ft/min) on a normal climb schedule. */
 export function climbRate(a: AircraftType, mass: number, altFt: number) {
   const s = isa(altFt * FT_M), prop = !!a.engines.powerKW
-  const tas = Math.min(casToTas(altFt < 10000 ? (prop ? 210 : 250) : prop ? 220 : 290, altFt), ((prop ? 0.5 : a.cruiseMach) * s.a) / KT_MS)
+  const atCas = casToTas(altFt < 10000 ? (prop ? 210 : 250) : prop ? 220 : 290, altFt), atMach = ((prop ? 0.5 : a.cruiseMach) * s.a) / KT_MS
+  const tas = Math.min(atCas, atMach)
   const p = fuelPoint(a, mass, tas, altFt)
-  const accel = altFt < 36000 ? 1 + 0.55 * p.mach ** 2 : 1
+  // Acceleration factor: at constant CAS true airspeed rises with height and costs climb; at constant Mach it falls until the tropopause.
+  const tropo = altFt < 36089
+  const accel = atCas < atMach ? 1 + (tropo ? 0.567 : 0.7) * p.mach ** 2 : tropo ? 1 - 0.133 * p.mach ** 2 : 1
   return (((climbThrust(a, altFt, tas) - p.drag) * tas * KT_MS) / (mass * G0) / accel / FT_M) * 60
 }
 export function Climb() {
@@ -107,7 +110,7 @@ export function Climb() {
       {[0, 1, 2].map((i) => <TypeSelect key={i} label={`Aircraft ${i + 1}`} value={list[i]} set={(a) => setIds(ids.map((x, j) => (j === i ? a.id : x)))} />)}
       <Slider label="Load (0 = empty, 100 = maximum take-off weight)" value={load} set={setLoad} min={10} max={100} step={5} unit="%" />
       {list.map((a) => { const top = alts.find((h) => climbRate(a, mass(a), h) < 300); return <Stat key={a.id} est label={a.name} value={Math.round(climbRate(a, mass(a), 5000) / 50) * 50} unit="ft/min at 5,000 ft" note={top ? `Falls below 300 ft/min near ${top.toLocaleString('en-CA')} ft` : 'Still climbing at 41,000 ft'} /> })}
-    </>} note="Specific excess power from the drag polar and a textbook thrust-lapse model at 90% of take-off thrust. Airlines often use reduced climb thrust, so real rates are usually lower. The step at 10,000 ft is the change from 250 kt to climb speed.">
+    </>} note="Specific excess power from the drag polar and a textbook thrust-lapse model at 90% of take-off thrust. Airlines often use reduced climb thrust, so real rates are usually lower. The step at 10,000 ft is the change from 250 kt to climb speed. The one near 30,000 ft is the change from constant airspeed to constant Mach number, where the aircraft no longer has to accelerate as it climbs.">
       <Chart label="Rate of climb against altitude" height={330} xLabel="Altitude (ft)" yLabel="Rate of climb (ft/min)" xFmt={(v) => v.toLocaleString('en-CA')} yFmt={(v) => Math.round(v).toLocaleString('en-CA')}
         series={list.filter((a, i) => list.indexOf(a) === i).map((a) => ({ name: a.name, data: alts.filter((h) => h <= a.ceilingFt).map((h) => [h, Math.max(0, climbRate(a, mass(a), h))] as [number, number]) }))} />
     </Lab>

@@ -1,0 +1,18 @@
+# Data and media licences
+
+The MIT licence in `LICENSE` covers the source code. The data and media below keep their own terms.
+
+| Material | Where | Terms |
+| --- | --- | --- |
+| Recorded flights from [adsb.lol](https://www.adsb.lol/) | `public/archive/` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The files here are a derived database and are offered under the same licence. |
+| Live positions from adsb.lol | fetched at run time | ODbL 1.0 |
+| Live positions from [airplanes.live](https://airplanes.live/) | fetched at run time | Non-commercial use |
+| Basemap: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, through [Overture Maps](https://overturemaps.org/) | `public/map/` | ODbL 1.0 |
+| Runways and frequencies: [OurAirports](https://ourairports.com/data/) | `src/data/` | Public domain |
+| Drag and engine coefficients: [OpenAP](https://github.com/junzis/openap), TU Delft | `src/data/aircraft.ts` | LGPL 3.0 |
+| Weather: [Open-Meteo](https://open-meteo.com/) | fetched at run time | CC BY 4.0 |
+| METAR and TAF: [Aviation Weather Center](https://aviationweather.gov/) | fetched at run time | US public domain |
+| Radar: [Environment and Climate Change Canada](https://eccc-msc.github.io/open-data/licence/readme_en/) | fetched at run time | ECCC data server licence |
+| Photographs: Wikimedia Commons | loaded from Commons, listed in `scripts/photos.list.json` | Per photograph, credited beside it |
+
+NAV CANADA publications and LiveATC audio are linked and never copied. Fonts (Instrument Sans, Newsreader, JetBrains Mono) are under the SIL Open Font License.

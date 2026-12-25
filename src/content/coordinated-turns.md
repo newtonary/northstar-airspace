@@ -38,7 +38,7 @@ At 120 kt that is 18°. At 250 kt it would be 34°, so airliners use 25° and ac
 
 Northstar receives ground speed and track, not bank. It fits a line through the track over about 18 seconds, takes the slope as $\omega$, and applies the formula. Some aircraft also send their true roll angle over Mode S. That gives a rare chance to test a textbook equation on airliners in service.
 
-Across 14,604 points from recorded Pearson approaches where both were available, the estimate had a root-mean-square error of 3.7° and almost no bias (0.1°). Within turns it read about 2° low.
+Across thousands of points from recorded Pearson approaches where both were available, the estimate had a root-mean-square error of about 3.7° and almost no bias. Within turns it read about 2° low. The [research page](/research) repeats the comparison in your browser.
 
 Three assumptions explain the difference:
 

@@ -24,7 +24,7 @@ export default function Compare() {
   const need = AIRCRAFT.map((x) => { const V = Math.sqrt((2 * x.mlw * 9.81) / (1.2 * x.area * (x.engines.powerKW ? 2.7 : 2.6))) * 1.23; return { x, d: 300 + (V * V) / (2 * 9.81 * (x.engines.powerKW ? 0.36 : 0.3)), k: x.engines.powerKW ? 0.7 : 0.6 } })
   return (
     <Page wide title="Airport Comparison" deck="Three airports within 70 km of each other, built for three different jobs.">
-      <div className="grid gap-5 md:grid-cols-3">{AIRPORTS.map((a) => <Panel key={a.icao} title={<To to={`/airports/${a.icao.toLowerCase()}`}>{a.short}</To>} aside={a.icao}><RunwayDiagram icao={a.icao} widthKm={5.4} /></Panel>)}</div>
+      <div className="grid gap-5 md:grid-cols-3">{AIRPORTS.map((a) => <Panel key={a.icao} title={<To to={`/airports/${a.icao.toLowerCase()}`}>{a.short}</To>} aside={a.icao}><RunwayDiagram icao={a.icao} widthKm={6.6} /></Panel>)}</div>
       <p className="mt-2 text-[14px] text-dim">All three are drawn at the same scale.</p>
       <Panel title="Side by side" className="mt-5"><div className="overflow-x-auto"><table className="data min-w-[640px]"><thead><tr><th></th>{AIRPORTS.map((a) => <th key={a.icao}>{a.short}</th>)}</tr></thead><tbody>
         {row('Longest runway', (a) => `${int(long(a.icao))} m`)}{row('Runways', (a) => RUNWAYS.filter((r) => r.airport === a.icao).map((r) => r.ids.join('/')).join(', '))}{row('Elevation', (a) => `${a.elev} ft`)}{row('Standard air density', (a) => `${isa(a.elev * FT_M).rho.toFixed(3)} kg/m³`)}
@@ -33,7 +33,7 @@ export default function Compare() {
         {row('Most common type landing', (a) => { const m = land(a.icao).reduce<Record<string, number>>((o, r) => { if (r.type) o[r.type] = (o[r.type] ?? 0) + 1; return o }, {}); return Object.entries(m).sort((p, q) => q[1] - p[1])[0]?.[0] ?? '…' })}
         {row('Weather now', (a) => { const c = wx.places[a.icao]?.current; return c ? `${Math.round(c.temperature_2m)} °C, ${wmo(c.weather_code)[0].toLowerCase()}, wind ${Math.round(c.wind_speed_10m)} km/h` : 'not available' })}
       </tbody></table></div></Panel>
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
         <Panel title="Passengers" aside={<button className="link" onClick={() => setIdx(!idx)}>{idx ? 'Show millions' : 'Show 2019 = 100'}</button>}><Chart label="Passengers by year at the three airports" height={280} xFmt={(v) => v.toFixed(0)} yLabel={idx ? '2019 = 100' : 'Million'} series={AIRPORTS.map((a) => ({ name: a.short, data: a.pax.map(([y, v]) => [y, idx ? (v / a.pax.find((p) => p[0] === 2019)![1]) * 100 : v] as [number, number]) }))} /></Panel>
         <Panel title="What could land there?" aside="estimated">
           <table className="data"><thead><tr><th>Aircraft</th><th>Runway needed</th>{AIRPORTS.map((a) => <th key={a.icao}>{a.iata}</th>)}</tr></thead><tbody>{need.sort((p, q) => p.d / p.k - q.d / q.k).map(({ x, d, k }) => <tr key={x.id}><td>{x.name}</td><td>{int(Math.round(d / k / 50) * 50)} m</td>{AIRPORTS.map((a) => <td key={a.icao} className={long(a.icao) >= d / k ? 'text-good' : 'text-dim'}>{long(a.icao) >= d / k ? 'Yes' : 'No'}</td>)}</tr>)}</tbody></table>

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useWidth } from './ui'
 
 /** Validated for the dark surface (#0b1a30): lightness band, chroma, colour-vision separation and contrast. */
@@ -33,11 +33,12 @@ interface Props {
   /** Shaded x ranges with a name. */
   bands?: { from: number; to: number; label?: string; color?: string }[]
   marks?: { x: number; y: number; label: string }[]
-  children?: ReactNode
+  /** Shown while there is nothing to draw. */
+  empty?: string
 }
 
-/** Line, area and bar chart with a crosshair, keyboard-free hover readout and a table view. */
-export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) => String(+v.toFixed(2)), xTicks, xLabel, yLabel, label, cursor, onCursor, bands, marks }: Props) {
+/** Line, area and bar chart with a crosshair, hover readout and a table view. */
+export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) => String(+v.toFixed(2)), xTicks, xLabel, yLabel, label, cursor, onCursor, bands, marks, empty = 'No data to plot.' }: Props) {
   const [ref, w] = useWidth<HTMLDivElement>()
   const [hov, setHov] = useState<number | null>(null)
   const id = useId()
@@ -51,7 +52,7 @@ export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) =>
     const pad = (hi - lo) * 0.06
     return [lo === 0 ? 0 : lo - pad, hi + pad]
   }, [series, y]) // eslint-disable-line react-hooks/exhaustive-deps
-  if (!pts.length) return <div ref={ref} className="grid place-items-center text-[14px] text-dim" style={{ height }}>No data to plot.</div>
+  if (!pts.length) return <div ref={ref} className="grid place-items-center text-[14px] text-dim" style={{ height }}>{empty}</div>
   const L = 46, R = 10, T = yLabel ? 22 : 10, B = xLabel ? 38 : 24
   const W = Math.max(60, w - L - R), H = height - T - B
   const X = (v: number) => L + ((v - x0) / (x1 - x0 || 1)) * W
@@ -90,7 +91,7 @@ export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) =>
         <defs><clipPath id={id}><rect x={L} y={T - 4} width={W} height={H + 8} /></clipPath></defs>
         {bands?.map((b, i) => { const a = X(b.from), c = X(b.to), l = Math.min(a, c), ww = Math.abs(c - a); return <g key={i}><rect x={l} y={T} width={ww} height={H} fill={b.color ?? '#4aa8f0'} opacity=".09" />{b.label && ww > b.label.length * 6.500 && <text x={l + ww / 2} y={T + 12} textAnchor="middle" fontSize="12" fill="#9db2cf">{b.label}</text>}</g> })}
         {ticks(y0, y1, Math.max(2, Math.round(H / 46))).map((t) => <g key={t}><line x1={L} x2={L + W} y1={Y(t)} y2={Y(t)} stroke="rgb(142 184 235 / .1)" /><text x={L - 7} y={Y(t) + 4} textAnchor="end" fontSize="12" fill="#7f96b6">{yFmt(t)}</text></g>)}
-        {(xTicks ?? ticks(Math.min(x0, x1), Math.max(x0, x1), Math.max(2, Math.round(W / 90)))).map((t) => <text key={t} x={X(t)} y={T + H + 17} textAnchor="middle" fontSize="12" fill="#7f96b6">{xFmt(t)}</text>)}
+        {(xTicks ?? ticks(Math.min(x0, x1), Math.max(x0, x1), Math.max(2, Math.round(W / 90)))).map((t) => <text key={t} x={X(t)} y={T + H + 17} textAnchor={X(t) > w - 14 ? 'end' : 'middle'} fontSize="12" fill="#7f96b6">{xFmt(t)}</text>)}
         {xLabel && <text x={L + W / 2} y={height - 4} textAnchor="middle" fontSize="12" fill="#7f96b6">{xLabel}</text>}
         {yLabel && <text x={4} y={12} fontSize="12" fill="#7f96b6">{yLabel}</text>}
         <g clipPath={`url(#${id})`}>

@@ -113,8 +113,8 @@ export default function Simulator() {
               <div className="flex w-full justify-around border-t border-line pt-3 text-center"><Stat label="Pitch" value={pitch.toFixed(1)} unit="°" /><Stat label="Path" value={(s.gam / D2R).toFixed(1)} unit="°" /><Stat label="Angle of attack" value={(s.alpha / D2R).toFixed(1)} unit="°" /><Stat label="Bank" value={bank.toFixed(0)} unit="°" /></div></div>
           </div>
           <div className="grid gap-5 md:grid-cols-3">
-            <Panel title="Altitude"><Chart label="Altitude history" height={170} series={[{ name: 'Altitude', data: H.map((p) => [p.t, p.h]) }]} yFmt={(v) => int(v)} xFmt={(v) => dur(v)} /></Panel>
-            <Panel title="Airspeed" aside="calibrated, kt"><Chart label="Airspeed history" height={170} series={[{ name: 'Airspeed', data: H.map((p) => [p.t, p.v]) }]} yFmt={(v) => v.toFixed(0)} xFmt={(v) => dur(v)} /></Panel>
+            <Panel title="Altitude"><Chart empty="Press Run to start." label="Altitude history" height={170} series={[{ name: 'Altitude', data: H.map((p) => [p.t, p.h]) }]} yFmt={(v) => int(v)} xFmt={(v) => dur(v)} /></Panel>
+            <Panel title="Airspeed" aside="calibrated, kt"><Chart empty="Press Run to start." label="Airspeed history" height={170} series={[{ name: 'Airspeed', data: H.map((p) => [p.t, p.v]) }]} yFmt={(v) => v.toFixed(0)} xFmt={(v) => dur(v)} /></Panel>
             <Panel title="Ground track" aside={`${(span / 1852).toFixed(0)} nm across`}><svg viewBox="0 0 300 220" className="h-[170px] w-full" role="img" aria-label="Ground track, north up"><path d={'M' + P.map(Q).join('L')} fill="none" stroke="#3a93dc" strokeWidth="2" /><g transform={`translate(${Q(P.at(-1)!)}) rotate(${norm360(Math.atan2(gx, gy) / D2R)})`}><path d="M0-9L6 8L0 4L-6 8Z" fill="#fff" /></g></svg></Panel>
           </div>
           <Panel title="Forces and state">
