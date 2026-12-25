@@ -53,7 +53,7 @@ export function AircraftPanel({ a, close }: { a: Aircraft; close: () => void }) 
   return (
     <aside className="panel enter absolute inset-x-2 bottom-2 z-30 flex max-h-[62%] flex-col !bg-[#0b1a30]/95 md:inset-x-auto md:bottom-auto md:right-3 md:top-3 md:max-h-[calc(100%-24px)] md:w-[392px]" aria-label="Selected aircraft">
       <div className="flex items-start justify-between gap-3 p-4 pb-2">
-        <div><h2 className="text-[25px]">{a.cs || a.reg || a.hex.toUpperCase()}</h2><div className="text-[14px] text-mute">{type ? type.name : a.desc || a.type || 'Type not reported'}{a.reg && `, ${a.reg}`}</div></div>
+        <div><h2 className="text-[25px]">{a.cs || a.reg || a.hex.toUpperCase()}</h2><div className="text-[14px] text-mute">{type ? (isExact(type, a.type) ? type.name : `${type.family}, ${a.type}`) : a.desc || a.type || 'Type not reported'}{a.reg && `, ${a.reg}`}</div></div>
         <div className="flex items-center gap-2"><span className="rounded-md bg-accent/20 px-2 py-0.5 text-[13px]" title="Inferred from altitude and track">{phase ? 'On final' : { arrival: 'Arriving', departure: 'Departing', overflight: a.alt > 16000 ? 'Overflight' : 'Local', ground: 'On ground' }[a.flow.kind]}{ap && ` ${ap.iata}`}</span>
           <button className="btn !min-h-0 !p-1.5" aria-label="Close" onClick={close}><X size={16} /></button></div>
       </div>

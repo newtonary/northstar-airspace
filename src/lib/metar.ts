@@ -88,7 +88,7 @@ export function parseMetar(input: string): Metar {
 export function sentence(m: Metar) {
   const s: string[] = []
   if (m.windKt !== undefined) s.push(m.windKt === 0 ? 'The wind is calm' : `The wind is ${m.windDir === null ? 'variable' : `from ${String(m.windDir).padStart(3, '0')}°`} at ${m.windKt} kt${m.gustKt ? ` with gusts to ${m.gustKt} kt` : ''}`)
-  if (m.wx.length) s.push(`There is ${m.wx.join(' and ')}`)
+  if (m.wx.length) s.push(`${/^(light |heavy )?showers/.test(m.wx[0]) ? 'There are' : 'There is'} ${m.wx.join(' and ')}`)
   if (m.visSm !== undefined) s.push(`Visibility is ${m.visSm} statute mile${m.visSm === 1 ? '' : 's'}`)
   s.push(m.ceilingFt !== undefined ? `The ceiling is ${m.ceilingFt.toLocaleString('en-CA')} ft above the field` : 'There is no ceiling')
   if (m.tempC !== undefined) s.push(`It is ${m.tempC} °C${m.dewC !== undefined ? ` with a dew point of ${m.dewC} °C` : ''}`)

@@ -145,7 +145,7 @@ export function Shell({ children }: { children: ReactNode }) {
       )}
       <div className="relative flex min-w-0 flex-1 flex-col">
         <header data-noprint className="relative z-40 flex h-[60px] shrink-0 items-center gap-3 border-b border-line bg-[#07132a]/90 px-3 sm:px-5">
-          <button className="btn !px-2 lg:hidden" aria-label="Open menu" onClick={() => setMenu(true)}><Menu size={18} /></button>
+          <button className="btn shrink-0 !px-2 lg:hidden" aria-label="Open menu" onClick={() => setMenu(true)}><Menu size={18} /></button>
           <SearchBox />
           <div className="hidden flex-1 sm:block" />
           <FeedBadge />

@@ -91,7 +91,7 @@ export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) =>
         <defs><clipPath id={id}><rect x={L} y={T - 4} width={W} height={H + 8} /></clipPath></defs>
         {bands?.map((b, i) => { const a = X(b.from), c = X(b.to), l = Math.min(a, c), ww = Math.abs(c - a); return <g key={i}><rect x={l} y={T} width={ww} height={H} fill={b.color ?? '#4aa8f0'} opacity=".09" />{b.label && ww > b.label.length * 6.500 && <text x={l + ww / 2} y={T + 12} textAnchor="middle" fontSize="12" fill="#9db2cf">{b.label}</text>}</g> })}
         {ticks(y0, y1, Math.max(2, Math.round(H / 46))).map((t) => <g key={t}><line x1={L} x2={L + W} y1={Y(t)} y2={Y(t)} stroke="rgb(142 184 235 / .1)" /><text x={L - 7} y={Y(t) + 4} textAnchor="end" fontSize="12" fill="#7f96b6">{yFmt(t)}</text></g>)}
-        {(xTicks ?? ticks(Math.min(x0, x1), Math.max(x0, x1), Math.max(2, Math.round(W / 90)))).map((t) => <text key={t} x={X(t)} y={T + H + 17} textAnchor={X(t) > w - 14 ? 'end' : 'middle'} fontSize="12" fill="#7f96b6">{xFmt(t)}</text>)}
+        {(xTicks ?? ticks(Math.min(x0, x1), Math.max(x0, x1), Math.max(2, Math.round(W / 90)))).filter((t, i, all) => i !== all.length - 2 || X(all[i + 1]) <= w - 14 || X(all[i + 1]) - X(t) > 62).map((t) => <text key={t} x={X(t)} y={T + H + 17} textAnchor={X(t) > w - 14 ? 'end' : 'middle'} fontSize="12" fill="#7f96b6">{xFmt(t)}</text>)}
         {xLabel && <text x={L + W / 2} y={height - 4} textAnchor="middle" fontSize="12" fill="#7f96b6">{xLabel}</text>}
         {yLabel && <text x={4} y={12} fontSize="12" fill="#7f96b6">{yLabel}</text>}
         <g clipPath={`url(#${id})`}>
