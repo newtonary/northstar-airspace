@@ -28,7 +28,7 @@ Reported values carry a blue diamond and estimated values an amber ring, everywh
 
 | Data | Main source | Backups |
 | --- | --- | --- |
-| Aircraft | adsb.lol through the relay | adsb.fi through the relay, the relay's last good copy (45 s), then labelled recorded days |
+| Aircraft | adsb.lol through the relay | the relay's last good copy (60 s), then labelled recorded days |
 | Forecast | Open-Meteo | MET Norway, then the last forecast saved in the browser (up to a day old, with its age) |
 | Airport readings | Environment and Climate Change Canada stations, every 3 min | METAR through the relay, then a scheduled snapshot |
 | Warnings, air quality | Environment and Climate Change Canada | none |
@@ -60,7 +60,7 @@ npm run preview
 | Feed | Browser can call it | How the site gets it |
 | --- | --- | --- |
 | Open-Meteo forecasts | Yes | Directly |
-| Aircraft positions (adsb.lol, then adsb.fi) | No (no CORS header) | Through the relay in [`worker/`](worker/README.md) |
+| Aircraft positions (adsb.lol) | No (no CORS header) | Through the relay in [`worker/`](worker/README.md) |
 | METAR and TAF | No (no CORS header) | Relay, or a snapshot that a scheduled workflow saves to the `data` branch. GitHub often runs it hours late, and the site marks old reports |
 
 The relay is a small Cloudflare Worker on the free plan, with no key and no secret. [Setup takes four steps](worker/README.md).

@@ -57,12 +57,12 @@ describe('source health', () => {
 })
 
 describe('relay', () => {
-  it('uses the second feed, then its last good copy', async () => {
+  it('sends the key, then falls back to its last good copy', async () => {
     const store = new Map<string, Response>(), waits: Promise<unknown>[] = []
     vi.stubGlobal('caches', { default: { match: async (r: Request) => store.get(r.url)?.clone(), put: async (r: Request, x: Response) => { store.set(r.url, x) } } })
-    vi.stubGlobal('fetch', async (u: string) => (u.includes('adsb.lol') ? new Response('', { status: 500 }) : Response.json({ ac: [], now: 5 })))
-    const go = () => worker.fetch(new Request('https://r.dev/aircraft', { headers: { Origin: 'https://a.b' } }), { ALLOWED_ORIGINS: 'https://a.b' }, { waitUntil: (p) => { waits.push(p) } })
-    const a = await go(); expect(await a.json()).toMatchObject({ source: 'adsb.fi', now: 5 }); await Promise.all(waits)
+    vi.stubGlobal('fetch', async (_: string, o: any) => (o.headers['x-api-key'] === 'k' ? Response.json({ ac: [], now: 5 }) : new Response('', { status: 429 })))
+    const go = () => worker.fetch(new Request('https://r.dev/aircraft', { headers: { Origin: 'https://a.b' } }), { ALLOWED_ORIGINS: 'https://a.b', ADSBLOL_KEY: 'k' }, { waitUntil: (p) => { waits.push(p) } })
+    const a = await go(); expect(await a.json()).toMatchObject({ source: 'adsb.lol', now: 5 }); await Promise.all(waits)
     store.delete('https://r.dev/aircraft'); vi.stubGlobal('fetch', async () => { throw new Error('down') })
     const b = await go(); expect(b.status).toBe(200); expect(b.headers.get('X-Stale')).toBe('1'); expect(b.headers.get('Access-Control-Allow-Origin')).toBe('https://a.b')
     store.clear(); expect((await go()).status).toBe(502)

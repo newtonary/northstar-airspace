@@ -70,7 +70,7 @@ export function inferFlow(p: Pt): Aircraft['flow'] {
 }
 const nearest = (p: Pt, max: number) => AIRPORTS.find((a) => distNm(p.lat, p.lon, a.lat, a.lon) < max)?.icao
 
-/** adsb.lol and adsb.fi both serve the readsb "v2" JSON shape. */
+/** adsb.lol serves the readsb "v2" JSON shape. */
 export function parseV2(j: any): { now: number; list: Aircraft[] } {
   const now = (j.now ?? Date.now()) / (j.now > 1e11 || !j.now ? 1000 : 1)
   const num = (v: unknown) => (typeof v === 'number' ? v : undefined)

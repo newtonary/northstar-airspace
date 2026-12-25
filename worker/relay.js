@@ -1,8 +1,6 @@
 // Built from index.ts with: npx esbuild worker/index.ts --format=esm --target=es2022 --outfile=worker/relay.js
 const ORIGINS = "https://newtonary.github.io,http://localhost:5173,http://localhost:4173";
 const LOL = "https://api.adsb.lol/v2/point/43.55/-79.65/50";
-const SKY = "https://opensky-network.org/api/states/all?lamin=42.72&lomin=-80.8&lamax=44.38&lomax=-78.5&extended=1";
-const SKY_TOKEN = "https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token";
 const AWC = "https://aviationweather.gov/api/data";
 const IDS = "CYYZ,CYTZ,CYHM";
 const UA = { "User-Agent": "northstar-relay/1.0" };
@@ -12,50 +10,9 @@ const get = async (u, headers = {}) => {
   if (!r.ok) throw new Error(`${new URL(u).hostname} answered ${r.status}`);
   return r.json();
 };
-let token = { value: "", until: 0 };
-async function skyToken(env) {
-  if (token.until > Date.now()) return token.value;
-  const r = await fetch(SKY_TOKEN, { method: "POST", headers: UA, signal: AbortSignal.timeout(9e3), body: new URLSearchParams({ grant_type: "client_credentials", client_id: env.OPENSKY_ID, client_secret: env.OPENSKY_SECRET }) });
-  if (!r.ok) throw new Error(`OpenSky sign-in answered ${r.status}`);
-  const j = await r.json();
-  token = { value: j.access_token, until: Date.now() + (j.expires_in - 60) * 1e3 };
-  return token.value;
-}
-const CATEGORY = [, , "A1", "A2", "A3", "A4", "A5", "A6", "A7", "B1", "B2", "B3", "B4", , "B6", "B7", "C1", "C2"];
-function fromSky(j) {
-  const by = (v, k) => typeof v === "number" ? Math.round(v * k * 10) / 10 : void 0;
-  return {
-    now: j.time * 1e3,
-    ac: (j.states ?? []).filter((s) => typeof s[5] === "number" && typeof s[6] === "number").map((s) => ({
-      hex: s[0],
-      flight: s[1] ?? "",
-      lon: s[5],
-      lat: s[6],
-      alt_baro: s[8] ? "ground" : by(s[7], 3.28084),
-      alt_geom: by(s[13], 3.28084),
-      gs: by(s[9], 1.943844),
-      track: s[10] ?? void 0,
-      baro_rate: by(s[11], 196.8504),
-      squawk: s[14] ?? void 0,
-      seen_pos: Math.max(0, j.time - (s[3] ?? j.time)),
-      category: CATEGORY[s[17]],
-      type: ["adsb_icao", "asterix", "mlat", "flarm"][s[16]]
-    }))
-  };
-}
-async function aircraft(env) {
-  const sky = async () => ({ ...fromSky(await get(SKY, env.OPENSKY_ID && env.OPENSKY_SECRET ? { Authorization: `Bearer ${await skyToken(env)}` } : {})), source: "OpenSky Network" });
-  const lol = async () => ({ ...await get(LOL, env.ADSBLOL_KEY ? { "x-api-key": env.ADSBLOL_KEY } : {}), source: "adsb.lol" });
-  const why = [];
-  for (const f of [sky, lol]) try {
-    return await f();
-  } catch (e) {
-    why.push(e instanceof Error ? e.message : String(e));
-  }
-  throw new Error(why.join("; "));
-}
+const aircraft = async (env) => ({ ...await get(LOL, env.ADSBLOL_KEY ? { "x-api-key": env.ADSBLOL_KEY } : {}), source: "adsb.lol" });
 const ROUTES = {
-  "/aircraft": { ttl: 22, keep: 60, load: aircraft },
+  "/aircraft": { ttl: 20, keep: 60, load: aircraft },
   "/aero": { ttl: 300, keep: 7200, load: async () => {
     const [metar, taf] = await Promise.all([get(`${AWC}/metar?ids=${IDS}&format=json`), get(`${AWC}/taf?ids=${IDS}&format=json`)]);
     return { metar, taf, fetched: Math.floor(Date.now() / 1e3) };

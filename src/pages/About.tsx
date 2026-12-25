@@ -13,7 +13,6 @@ import { clearRecorded } from '@/services/recorder'
 
 const SRC: [string, string, string, string][] = [
   ['adsb.lol', 'https://www.adsb.lol/', 'Aircraft positions, live and historical', 'Open Database License 1.0'],
-  ['adsb.fi', 'https://adsb.fi/', 'Live positions, second source', 'Personal, non-commercial use'],
   ['Open-Meteo', 'https://open-meteo.com/', 'Forecasts, current conditions, winds aloft', 'CC BY 4.0'],
   ['MET Norway', 'https://api.met.no/', 'Backup forecast', 'CC BY 4.0'],
   ['Aviation Weather Center (NOAA)', 'https://aviationweather.gov/', 'METAR and TAF', 'US public domain'],

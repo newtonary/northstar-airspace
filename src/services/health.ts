@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 
 /** Every outside source the site uses, in the order it is tried within its group. */
 export const SOURCES = [
-  { id: 'relay-aircraft', group: 'Live aircraft', role: 'Main', name: 'adsb.lol, then adsb.fi, through the relay', every: '8 s' },
+  { id: 'relay-aircraft', group: 'Live aircraft', role: 'Main', name: 'adsb.lol through the relay', every: '20 s' },
   { id: 'archive', group: 'Live aircraft', role: 'Backup', name: 'Recorded days stored with the site', every: 'stored' },
   { id: 'open-meteo', group: 'Forecast', role: 'Main', name: 'Open-Meteo', every: '10 min' },
   { id: 'met-norway', group: 'Forecast', role: 'Backup 1', name: 'MET Norway', every: 'when needed' },

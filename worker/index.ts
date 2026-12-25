@@ -1,19 +1,17 @@
 /**
- * Northstar relay. A small Cloudflare Worker that lets a static site read public feeds that do not send CORS headers.
- *   GET /aircraft  aircraft around the GTA (OpenSky Network, then adsb.lol), cached for 22 s
+ * Northstar relay. A small Cloudflare Worker that lets a static site read two public feeds that do not send CORS headers.
+ *   GET /aircraft  aircraft within 50 nm of the GTA (adsb.lol), cached for 20 s
  *   GET /aero      METAR and TAF for CYYZ, CYTZ and CYHM (aviationweather.gov), cached for 5 min
- * The area and stations are fixed so that it cannot be used as an open proxy. It stores nothing. Keys are optional Worker
- * secrets: OPENSKY_ID and OPENSKY_SECRET (free account, 4,000 requests a day), ADSBLOL_KEY.
+ * The area and stations are fixed so that it cannot be used as an open proxy. It stores nothing.
+ * adsb.lol limits each address to 500 requests a day and Workers share addresses, so it needs a free key in the secret ADSBLOL_KEY.
  */
 /** Sites that may read the relay unless ALLOWED_ORIGINS says otherwise. */
 const ORIGINS = 'https://newtonary.github.io,http://localhost:5173,http://localhost:4173'
 
-interface Env { ALLOWED_ORIGINS?: string; OPENSKY_ID?: string; OPENSKY_SECRET?: string; ADSBLOL_KEY?: string }
+interface Env { ALLOWED_ORIGINS?: string; ADSBLOL_KEY?: string }
 interface Ctx { waitUntil(p: Promise<unknown>): void }
 
 const LOL = 'https://api.adsb.lol/v2/point/43.55/-79.65/50'
-const SKY = 'https://opensky-network.org/api/states/all?lamin=42.72&lomin=-80.8&lamax=44.38&lomax=-78.5&extended=1'
-const SKY_TOKEN = 'https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token'
 const AWC = 'https://aviationweather.gov/api/data'
 const IDS = 'CYYZ,CYTZ,CYHM'
 const UA = { 'User-Agent': 'northstar-relay/1.0' }
@@ -25,36 +23,9 @@ const get = async (u: string, headers: Record<string, string> = {}): Promise<any
   return r.json()
 }
 
-let token = { value: '', until: 0 }
-async function skyToken(env: Env) {
-  if (token.until > Date.now()) return token.value
-  const r = await fetch(SKY_TOKEN, { method: 'POST', headers: UA, signal: AbortSignal.timeout(9000), body: new URLSearchParams({ grant_type: 'client_credentials', client_id: env.OPENSKY_ID!, client_secret: env.OPENSKY_SECRET! }) })
-  if (!r.ok) throw new Error(`OpenSky sign-in answered ${r.status}`)
-  const j = await r.json() as { access_token: string; expires_in: number }
-  token = { value: j.access_token, until: Date.now() + (j.expires_in - 60) * 1000 }
-  return token.value
-}
-const CATEGORY = [, , 'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'B1', 'B2', 'B3', 'B4', , 'B6', 'B7', 'C1', 'C2']
-/** OpenSky state vectors (metres, metres per second) in the readsb shape and units that the site reads. */
-export function fromSky(j: { time: number; states: any[][] | null }) {
-  const by = (v: unknown, k: number) => (typeof v === 'number' ? Math.round(v * k * 10) / 10 : undefined)
-  return {
-    now: j.time * 1000,
-    ac: (j.states ?? []).filter((s) => typeof s[5] === 'number' && typeof s[6] === 'number').map((s) => ({
-      hex: s[0], flight: s[1] ?? '', lon: s[5], lat: s[6], alt_baro: s[8] ? 'ground' : by(s[7], 3.28084), alt_geom: by(s[13], 3.28084),
-      gs: by(s[9], 1.943844), track: s[10] ?? undefined, baro_rate: by(s[11], 196.8504), squawk: s[14] ?? undefined, seen_pos: Math.max(0, j.time - (s[3] ?? j.time)), category: CATEGORY[s[17]], type: ['adsb_icao', 'asterix', 'mlat', 'flarm'][s[16]],
-    })),
-  }
-}
-async function aircraft(env: Env) {
-  const sky = async () => ({ ...fromSky(await get(SKY, env.OPENSKY_ID && env.OPENSKY_SECRET ? { Authorization: `Bearer ${await skyToken(env)}` } : {})), source: 'OpenSky Network' })
-  const lol = async () => ({ ...(await get(LOL, env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {})), source: 'adsb.lol' })
-  const why: string[] = []
-  for (const f of [sky, lol]) try { return await f() } catch (e) { why.push(e instanceof Error ? e.message : String(e)) }
-  throw new Error(why.join('; '))
-}
+const aircraft = async (env: Env) => ({ ...(await get(LOL, env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {})), source: 'adsb.lol' })
 const ROUTES: Record<string, { ttl: number; keep: number; load: (env: Env) => Promise<unknown> }> = {
-  '/aircraft': { ttl: 22, keep: 60, load: aircraft },
+  '/aircraft': { ttl: 20, keep: 60, load: aircraft },
   '/aero': { ttl: 300, keep: 7200, load: async () => { const [metar, taf] = await Promise.all([get(`${AWC}/metar?ids=${IDS}&format=json`), get(`${AWC}/taf?ids=${IDS}&format=json`)]); return { metar, taf, fetched: Math.floor(Date.now() / 1000) } } },
 }
 
