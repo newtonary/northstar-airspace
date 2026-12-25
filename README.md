@@ -44,7 +44,7 @@ npm run preview
 | --- | --- | --- |
 | Open-Meteo forecasts | Yes | Directly |
 | Aircraft positions (adsb.lol, then adsb.fi) | No (no CORS header) | Through the relay in [`worker/`](worker/README.md) |
-| METAR and TAF | No (no CORS header) | Relay, or a snapshot that a scheduled workflow saves to the `data` branch about every 30 minutes |
+| METAR and TAF | No (no CORS header) | Relay, or a snapshot that a scheduled workflow saves to the `data` branch. GitHub often runs it hours late, and the site marks old reports |
 
 The relay is a small Cloudflare Worker on the free plan, with no key and no secret. [Setup takes four steps](worker/README.md).
 
