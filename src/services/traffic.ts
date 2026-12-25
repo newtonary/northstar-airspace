@@ -136,10 +136,10 @@ let focus: { lat: number; lon: number; near: boolean } | null = null
 export function setFocus(f: { lat: number; lon: number; zoom: number } | null) {
   const was = path()
   focus = f && { lat: f.lat, lon: ((f.lon + 540) % 360) - 180, near: f.zoom >= 5.6 }
-  if (state.mode === 'live' && path() !== was) { clearTimeout(timer); timer = setTimeout(poll, 700) }
+  if (state.mode === 'live' && path() !== was) { clearTimeout(timer); timer = setTimeout(poll, 1200) }
 }
 /** The relay takes whole degrees, so that people looking at the same place share one request. */
-const path = () => !focus || isHome(focus.lat, focus.lon) ? '/aircraft' : focus.near ? `/aircraft?lat=${Math.round(focus.lat)}&lon=${Math.round(focus.lon)}` : ''
+const path = () => !focus || isHome(focus.lat, focus.lon) ? '/aircraft' : focus.near ? `/aircraft?lat=${2 * Math.round(focus.lat / 2)}&lon=${2 * Math.round(focus.lon / 2)}` : ''
 
 async function poll() {
   clearTimeout(timer)

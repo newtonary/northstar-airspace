@@ -93,14 +93,22 @@ var IDS = "CYYZ,CYTZ,CYHM";
 var UA = { "User-Agent": "northstar-relay/1.0" };
 var get = async (u, headers = {}) => {
   const r = await fetch(u, { headers: { ...UA, ...headers }, signal: AbortSignal.timeout(2e4) });
-  if (!r.ok) throw Object.assign(new Error(`${new URL(u).hostname} answered ${r.status} ${(await r.text()).replace(/<[^>]*>|\s+/g, " ").trim().slice(0, 100)}`.trim()), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(`${new URL(u).hostname} answered ${r.status} ${(await r.text()).replace(/<[^>]*>|\s+/g, " ").trim().slice(0, 100)}`.trim()), { status: r.status, wait: Number(r.headers.get("Retry-After")) || 0 });
   return r;
 };
 var json = async (u) => {
   const r = await get(u);
   return r.status === 204 ? [] : r.json();
 };
+var sent = [];
+var slow = () => {
+  const now = Date.now();
+  sent = sent.filter((t) => now - t < 36e5);
+  if (sent.length >= 270 || sent.filter((t) => now - t < 3e4).length >= 15) throw new Error("Waiting, to stay inside the adsb.lol limit");
+  sent.push(now);
+};
 var lol = (path) => async (env) => {
+  slow();
   const key = env.ADSBLOL_KEY?.trim();
   if (!key) return (await get(LOL + path)).body;
   try {
@@ -108,7 +116,7 @@ var lol = (path) => async (env) => {
   } catch (e) {
     if (e.status !== 401 && e.status !== 403) throw e;
     return get(LOL + path).then((r) => r.body, () => {
-      throw new Error("Key refused: " + e.message);
+      throw Object.assign(new Error("Key refused: " + e.message), { status: e.status });
     });
   }
 };
@@ -148,7 +156,9 @@ var index_default = {
     const spare = new Request(`${url.origin}${found.key}/last-good`);
     const hit = await cache?.match(key);
     if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), ...cors } });
+    const rest = new Request(url.origin + "/resting"), feed = found.key !== "/aero";
     try {
+      if (feed && await cache?.match(rest)) throw new Error("adsb.lol asked for a pause");
       const body = await route.load(env);
       const headers = { "Content-Type": "application/json", "Cache-Control": `public, max-age=${route.ttl}` };
       const out = new Response(body, { headers: { ...headers, ...cors } });
@@ -158,6 +168,10 @@ var index_default = {
       }
       return out;
     } catch (e) {
+      if (feed && [401, 403, 429].includes(e?.status)) {
+        const s = e.status === 429 ? Math.min(6 * 3600, Math.max(120, e.wait)) : 60;
+        ctx.waitUntil(cache?.put(rest, new Response("", { headers: { "Cache-Control": `max-age=${s}` } })) ?? Promise.resolve());
+      }
       const last = await cache?.match(spare);
       if (last) return new Response(last.body, { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", "X-Stale": "1", ...cors } });
       return Response.json({ error: e instanceof Error ? e.message : "Source unavailable" }, { status: 502, headers: cors });

@@ -68,3 +68,21 @@ describe('relay', () => {
     store.clear(); expect((await go()).status).toBe(502)
   })
 })
+
+describe('relay limits', () => {
+  it('stops asking after "too many requests" until the time given', async () => {
+    const store = new Map<string, Response>(), waits: Promise<unknown>[] = []; let asked = 0
+    vi.stubGlobal('caches', { default: { match: async (r: Request) => store.get(r.url)?.clone(), put: async (r: Request, x: Response) => { store.set(r.url, x) } } })
+    vi.stubGlobal('fetch', async () => { asked++; return new Response('slow down', { status: 429, headers: { 'Retry-After': '900' } }) })
+    const go = async (p: string) => { const r = await worker.fetch(new Request('https://r.dev' + p), { ADSBLOL_KEY: 'k' }, { waitUntil: (w) => { waits.push(w) } }); await Promise.all(waits); return r.status }
+    expect(await go('/world')).toBe(502); expect(await go('/aircraft')).toBe(502); expect(await go('/mil')).toBe(502)
+    expect(asked).toBe(1); expect(store.get('https://r.dev/resting')?.headers.get('Cache-Control')).toBe('max-age=900')
+  })
+  it('stays under the burst limit even when every request is new', async () => {
+    let asked = 0
+    vi.stubGlobal('caches', { default: { match: async () => undefined, put: async () => {} } })
+    vi.stubGlobal('fetch', async () => { asked++; return Response.json({ ac: [], now: 5 }) })
+    for (let i = 0; i < 30; i++) await worker.fetch(new Request(`https://r.dev/aircraft?lat=${i}&lon=0`), { ADSBLOL_KEY: 'k' }, { waitUntil: () => {} })
+    expect(asked).toBeLessThanOrEqual(15)
+  })
+})

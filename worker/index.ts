@@ -25,18 +25,27 @@ const UA = { 'User-Agent': 'northstar-relay/1.0' }
 
 const get = async (u: string, headers: Record<string, string> = {}) => {
   const r = await fetch(u, { headers: { ...UA, ...headers }, signal: AbortSignal.timeout(20000) })
-  if (!r.ok) throw Object.assign(new Error(`${new URL(u).hostname} answered ${r.status} ${(await r.text()).replace(/<[^>]*>|\s+/g, ' ').trim().slice(0, 100)}`.trim()), { status: r.status })
+  if (!r.ok) throw Object.assign(new Error(`${new URL(u).hostname} answered ${r.status} ${(await r.text()).replace(/<[^>]*>|\s+/g, ' ').trim().slice(0, 100)}`.trim()), { status: r.status, wait: Number(r.headers.get('Retry-After')) || 0 })
   return r
 }
 const json = async (u: string): Promise<any> => { const r = await get(u); return r.status === 204 ? [] : r.json() }
+/** adsb.lol allows 20 requests in 30 s and 300 an hour, and may withdraw a free key that keeps hitting a limit. This stops short of both. */
+let sent: number[] = []
+const slow = () => {
+  const now = Date.now()
+  sent = sent.filter((t) => now - t < 3600e3)
+  if (sent.length >= 270 || sent.filter((t) => now - t < 30e3).length >= 15) throw new Error('Waiting, to stay inside the adsb.lol limit')
+  sent.push(now)
+}
 /** Passed on as it arrives: the worldwide answers are several megabytes and a free Worker has little time to read them. */
 const lol = (path: string) => async (env: Env) => {
+  slow()
   const key = env.ADSBLOL_KEY?.trim()
   if (!key) return (await get(LOL + path)).body!
   try { return (await get(LOL + path, { 'x-api-key': key })).body! } catch (e: any) {
     // A key that has expired is refused. The allowance without a key may still have room.
     if (e.status !== 401 && e.status !== 403) throw e
-    return get(LOL + path).then((r) => r.body!, () => { throw new Error('Key refused: ' + e.message) })
+    return get(LOL + path).then((r) => r.body!, () => { throw Object.assign(new Error('Key refused: ' + e.message), { status: e.status }) })
   }
 }
 
@@ -78,7 +87,10 @@ export default {
     const spare = new Request(`${url.origin}${found.key}/last-good`)
     const hit = await cache?.match(key)
     if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), ...cors } })
+    // After adsb.lol says "too many", nothing more is asked until the time it gave. A refused key waits a minute.
+    const rest = new Request(url.origin + '/resting'), feed = found.key !== '/aero'
     try {
+      if (feed && (await cache?.match(rest))) throw new Error('adsb.lol asked for a pause')
       const body = await route.load(env)
       const headers = { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${route.ttl}` }
       const out = new Response(body, { headers: { ...headers, ...cors } })
@@ -87,7 +99,11 @@ export default {
         ctx.waitUntil(Promise.all([cache.put(key, a), cache.put(spare, b)]))
       }
       return out
-    } catch (e) {
+    } catch (e: any) {
+      if (feed && [401, 403, 429].includes(e?.status)) {
+        const s = e.status === 429 ? Math.min(6 * 3600, Math.max(120, e.wait)) : 60
+        ctx.waitUntil(cache?.put(rest, new Response('', { headers: { 'Cache-Control': `max-age=${s}` } })) ?? Promise.resolve())
+      }
       // Every source failed: hand out the last good copy for a short while. It carries its own time, so the site can show its age.
       const last = await cache?.match(spare)
       if (last) return new Response(last.body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Stale': '1', ...cors } })
