@@ -136,8 +136,8 @@ input[type='range'] { width: 100%; accent-color: var(--color-accent); height: 28
   @page { margin: 18mm 16mm; }
   :root { color-scheme: light; --color-ink: #10192a; --color-mute: #3b4a60; --color-dim: #56657b; --color-ice: #0b4a86; --panel: #fff; --edge: #c9d3e0; --color-line: #d5dce6; }
   html, body, #root, .shell { height: auto !important; display: block !important; background: #fff !important; color: #10192a; }
-  .shell > div, #main, #main > div { display: block !important; position: static !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
-  [data-noprint], .prose .panel, .btn, #main aside, footer { display: none !important; }
+  .shell > div, #main, #main > div:not([data-noprint]) { display: block !important; position: static !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
+  [data-noprint], #main > [data-noprint], .prose .panel, .btn, #main aside, footer { display: none !important; }
   .prose { font-size: 11pt; color: #10192a; }
   .katex-display { background: none; border: 0; padding: 0; break-inside: avoid; }
   figure, table, h2, h3 { break-inside: avoid; }
