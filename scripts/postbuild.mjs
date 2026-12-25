@@ -7,6 +7,8 @@ const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws
 const { ARTICLES, articlePath } = await vite.ssrLoadModule('/src/data/articles.ts')
 const { TOP, GROUPS } = await vite.ssrLoadModule('/src/data/nav.ts')
 const { AIRCRAFT } = await vite.ssrLoadModule('/src/data/aircraft.ts')
+const { HUBS, hubPath } = await vite.ssrLoadModule('/src/data/hubs.ts')
+const { NOTES } = await vite.ssrLoadModule('/src/data/hubNotes.ts')
 await vite.close()
 
 const html = readFileSync('dist/index.html', 'utf8')
@@ -15,6 +17,7 @@ const routes = new Map()
 for (const i of [...TOP, ...GROUPS.flatMap((g) => g.items)]) routes.set(i.to, [i.label])
 for (const a of ARTICLES) routes.set(articlePath(a), [a.title, a.deck])
 for (const a of AIRCRAFT) routes.set(`/database/${a.id}`, [a.name, a.note])
+for (const h of HUBS) if (NOTES[h.iata]) routes.set(hubPath(h), [h.name, `Runways, approach systems, fuel and engineering at ${h.name}. ${NOTES[h.iata].use}`])
 let n = 0
 for (const [path, [title, deck]] of routes) {
   if (path === '/') continue

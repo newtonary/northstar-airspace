@@ -7,6 +7,7 @@ The MIT licence in `LICENSE` covers the source code. The data and media below ke
 | Recorded flights from [adsb.lol](https://www.adsb.lol/) | `public/archive/` | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The files here are a derived database and are offered under the same licence. |
 | Live positions from adsb.lol | fetched at run time | ODbL 1.0 |
 | Basemap: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, through [Overture Maps](https://overturemaps.org/) | `public/map/` | ODbL 1.0 |
+| Approach systems, fuel and operating rules at world airports: facts read from national AIPs, AirNav (FAA data) and Wikipedia, in our own words, with links on each page | `src/data/hubNotes.ts` | Sources keep their own terms. No charts are copied |
 | Runways and frequencies: [OurAirports](https://ourairports.com/data/) | `src/data/` | Public domain |
 | Drag and engine coefficients: [OpenAP](https://github.com/junzis/openap), TU Delft | `src/data/aircraft.ts` | LGPL 3.0 |
 | Weather: [Open-Meteo](https://open-meteo.com/), with [MET Norway](https://api.met.no/) as backup | fetched at run time | CC BY 4.0 |
