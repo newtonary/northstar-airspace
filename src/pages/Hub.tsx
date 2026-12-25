@@ -49,7 +49,7 @@ export default function Hub() {
           <Panel title="Runways" aside="OurAirports">
             <div className="overflow-x-auto"><table className="data"><thead><tr><th>Runway</th><th>Length</th><th>Width</th><th>Surface</th><th>ILS</th><th>Crosswind</th></tr></thead><tbody>
               {rs.map((r) => { const d = stripHdg(r), il = r.ids.map((e) => ilsAt(n, e)); return <tr key={r.ids[0]}><td className="whitespace-nowrap">{r.ids.join('/')}</td><td className="whitespace-nowrap">{int(r.ft * FT_M)} m<div className="text-[13px] text-dim">{int(r.ft)} ft</div></td><td>{Math.round(r.w * FT_M)} m</td><td>{r.s}</td>
-                <td>{il.some(Boolean) ? r.ids.map((e, k) => <div key={e} className="whitespace-nowrap">{e}: {il[k] ? (il[k] === 'ILS' ? 'Yes, category unknown' : ILS_TEXT[il[k]!]) : 'none listed'}</div>) : Object.keys(n.ils).length ? 'None listed' : 'Not confirmed'}</td>
+                <td>{il.some(Boolean) ? r.ids.map((e, k) => <div key={e} className="whitespace-nowrap">{e}: {il[k] ? (il[k] === 'ILS' ? 'Yes, category unknown' : ILS_TEXT[il[k]!]) : n.ilsPartial ? 'not confirmed' : 'none listed'}</div>) : Object.keys(n.ils).length && !n.ilsPartial ? 'None listed' : 'Not confirmed'}</td>
                 <td>{c && d !== null ? `${Math.abs(windOn(d, c.wd, c.kt).cross).toFixed(0)} kt` : 'n/a'}</td></tr> })}
             </tbody></table></div>
             <p className="mt-3 text-[13px] text-dim">ILS from: {n.ilsFrom}.</p>

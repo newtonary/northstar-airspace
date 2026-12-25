@@ -16,7 +16,7 @@ export interface HubNote {
   use: string
   ils: Partial<Record<Ils, string>>
   /** Where the ILS list comes from and how old it is. */
-  ilsFrom: string
+  ilsFrom: string; /** Ends without an entry are unknown, not known to lack an ILS. */ ilsPartial?: boolean;
   approach: string[]
   terminals: string
   fuel: string
@@ -96,7 +96,7 @@ export const NOTES: Record<string, HubNote> = {
   LHR: {
     open: '25 March 1946', area: 1227, tower: 87, base: 'British Airways and Virgin Atlantic',
     use: 'Two parallels, one for landing and one for take-off. When the wind is from the west, they swap at 15:00 so that people under each path get half a day of quiet.',
-    ils: { ILS: '09L 09R 27L 27R' }, ilsFrom: NOT,
+    ils: { ILS: '09L 09R 27L 27R' }, ilsFrom: 'No official source could be read. A flight simulation briefing gives CAT III on all four ends',
     approach: ['Each end has an ILS at 3° and a satellite-based approach. Paths of 3.2° were flown from September 2015 to test for less noise.', 'Arrivals wait in four stacks around London. Controllers then set the spacing on final by time instead of distance when the headwind is strong.', 'Thresholds are displaced by about 300 m, which keeps aircraft higher over the houses to the east and west.'],
     terminals: 'Terminal 2 (2014), Terminal 3 (1961), Terminal 4 (1986) and Terminal 5 (2008).', fuel: 'Jet A-1 from a hydrant network, run by a joint venture of fuel companies.',
     mech: [['Two runways, no slack', 'Both runways are booked nearly all day. A small loss of landing rate in wind turns into holding, and the holding burns fuel.'], ['Fuel for one flight', 'Air bp describes loading 73,272 L on a flight to San Francisco. That is about 59 tonnes, delivered through a hose from a pit in the apron.'], ['Pods', 'Driverless four-seat pods run on their own guideway between Terminal 5 and its business car park.']],
@@ -166,12 +166,12 @@ export const NOTES: Record<string, HubNote> = {
   CDG: {
     open: '8 March 1974', area: 3238, base: 'Air France and the FedEx hub in Europe',
     use: 'Two pairs of parallels, one north and one south of the terminals. The long inner runways handle departures and the shorter outer ones arrivals.',
-    ils: { ILS: '08L 08R 26L 26R 09L 09R 27L 27R' }, ilsFrom: NOT,
+    ils: { III: '08L 08R 26L 26R 09L 09R 27L 27R' }, ilsFrom: 'French military AIP, June 2025. Every localizer has class III.E.4, the ICAO class for a CAT III installation, and every glide path is 3°',
     approach: ['The two pairs are far enough apart for independent approaches.', 'Spacing on final can come down to 2.5 nm.', 'On 26L, crews are told to trust the glide path instead of the PAPI lights, which are set for tall aircraft such as the 747.'],
     terminals: 'Terminal 1, a concrete drum by Paul Andreu, Terminal 2 with its halls 2A to 2G, and Terminal 3.', fuel: 'Jet A-1.',
     mech: [['Separate jobs, separate lengths', 'Landing needs less runway than a heavy take-off. That is why each pair has one runway of about 4,200 m and one of 2,700 m.'], ['A collapse studied everywhere', 'Part of Terminal 2E fell in May 2004, killing four people. The concrete shell was thin, heavily perforated and had too little reserve.'], ['CDGVAL', 'Driverless shuttles link the terminals, car parks and railway stations.']],
     facts: ['A turf helicopter strip, 440 m long, lies among the big runways.', 'High-speed trains stop under Terminal 2.'],
-    src: [w('Charles_de_Gaulle_Airport'), ['BAVirtual aerodrome briefing (simulation)', 'https://files.bavirtual.co.uk/bavirtual-docstore/om-c/aerodrome-briefings/europe/LFPG.pdf']],
+    src: [['French military AIP, LFPG', 'https://www.dircam.dsae.defense.gouv.fr/images/Stories/Doc/MIAC1/miac1_paris_cdg_lfpg.pdf'], w('Charles_de_Gaulle_Airport'), ['BAVirtual aerodrome briefing (simulation)', 'https://files.bavirtual.co.uk/bavirtual-docstore/om-c/aerodrome-briefings/europe/LFPG.pdf']],
   },
   PEK: {
     open: '1 March 1958', area: 1480, tower: 98, base: 'Air China and Hainan Airlines',
@@ -186,12 +186,12 @@ export const NOTES: Record<string, HubNote> = {
   SIN: {
     open: '1 July 1981', area: 2500, base: 'Singapore Airlines and Scoot',
     use: 'Three parallels, each 4,000 m. The third, 02R/20L, was a military runway and lies across the road from the other two.',
-    ils: { ILS: '02L 02C 02R 20L 20C 20R' }, ilsFrom: 'AIP Singapore, March 2024. It lists no categories. Five ends have CAT II approach lights',
-    approach: ['Every glide path is 3°.', '02L, 02C, 02R, 20L and 20C have CAT II approach lights. 20R has CAT I lights.', 'Thunderstorms, not fog, are the usual hazard.'],
+    ils: { II: '02L 02C 02R 20L 20C', I: '20R' }, ilsFrom: 'AIP Singapore, July 2026. The category is that of the approach lights, because the AIP gives none for the ILS itself',
+    approach: ['Every glide path is 3°. CAT II landings need a visual range of at least 350 m, because of the spacing of the runway and taxiway lights.', '02L, 02C, 02R, 20L and 20C have CAT II approach lights. 20R has CAT I lights.', 'Thunderstorms, not fog, are the usual hazard.'],
     terminals: 'Terminals 1 (1981), 2 (1990), 3 (2008) and 4 (2017), with Jewel between them.', fuel: 'Jet A-1 from hydrants.',
     mech: [['Land from the sea', 'Much of the airport stands on sand placed over soft marine clay. Vertical drains shorten the way out for the water, which turns decades of settlement into months.'], ['The Rain Vortex', 'Rain from the roof of Jewel falls 40 m through an opening in a glass shell. Pumps return it to the top, and the falling water cools the hall.']],
     facts: ['Skytrax has named it the best airport in the world 13 times.', 'It has a butterfly garden and a rooftop pool.'], next: 'Terminal 5, for 50 million passengers, is expected in the mid-2030s.',
-    src: [['AIP Singapore, WSSS', 'https://aim-sg.caas.gov.sg/aim-content/uploads/aip/2025-07-24/final/2024-03-21/html/eAIP/AD-2.WSSS-en-GB.html'], w('Changi_Airport')],
+    src: [['AIP Singapore, WSSS', 'https://aim-sg.caas.gov.sg/aim-content/uploads/aip/09-JUL-2026/AIP/2026-07-09-000000/html/eAIP/SG-AD-2-WSSS-en-GB.html'], w('Changi_Airport')],
   },
   AMS: {
     open: '19 September 1916', area: 2787, tower: 101, base: 'KLM',
@@ -366,12 +366,12 @@ export const NOTES: Record<string, HubNote> = {
   PKX: {
     open: '25 September 2019', area: 2679, base: 'China Southern, China Eastern and China United',
     use: 'Three parallels north–south and one runway across, 11L/29R, for departures.',
-    ils: {}, ilsFrom: 'No current official source could be read. The first passenger landing in CAT IIIB conditions was reported on 10 December 2019',
+    ils: { III: '01L' }, ilsPartial: true, ilsFrom: 'Press reports. A passenger flight landed on 01L in CAT III conditions in December 2019, with a visual range of 175 m. The other ends could not be confirmed',
     approach: ['01L and 35R are common landing runways in north wind.', 'Beijing Capital and military fields share the sky, so arrivals descend early.', 'Heights in Chinese airspace are given in metres.'],
     terminals: 'One terminal of 700,000 m² by Zaha Hadid Architects and ADPI.', fuel: 'Jet fuel. The delivery system could not be confirmed.',
     mech: [['Trains under an isolated building', 'High-speed trains pass beneath the terminal. More than 1,000 rubber bearings protect the building from earthquakes and from the shaking of the trains.'], ['A starfish', 'Piers radiate from one centre, so the walk to the farthest gate is about 8 minutes. A long straight terminal of the same size would take far longer.'], ['Heat from the ground', 'Heat pumps move warmth between the building and the soil.']],
     facts: ['It has two control towers.', 'It replaced Nanyuan, China’s oldest airport, which closed on the same day.'],
-    src: [w('Beijing_Daxing_International_Airport'), ['The B1M, Daxing', 'https://www.theb1m.com/video/building-china-s-12bn-mega-airport']],
+    src: [['Huanqiu, first CAT III landing at Daxing', 'https://china.huanqiu.com/article/9CaKrnKofIj'], w('Beijing_Daxing_International_Airport'), ['The B1M, Daxing', 'https://www.theb1m.com/video/building-china-s-12bn-mega-airport']],
   },
   CLT: {
     open: '1936', area: 2249, tower: 112, base: 'American Airlines',
@@ -516,11 +516,11 @@ export const NOTES: Record<string, HubNote> = {
   GRU: {
     open: '20 January 1985', base: 'LATAM and Gol',
     use: 'Two close parallels. 10R/28L is used mostly for landing and 10L/28R for take-off.',
-    ils: { ILS: '10L 28L 10R 28R' }, ilsFrom: 'OurAirports, which gives the frequencies. Category not confirmed',
+    ils: { III: '10R', II: '10L', I: '28L 28R' }, ilsFrom: 'ANAC aerodrome certificate, as amended in 2024. 10R is approved for CAT IIIA',
     approach: ['Mountains to the north reach about 4,200 ft near the base leg to the 10 runways.', 'Fog forms often on winter mornings. The old name of the district, Cumbica, is linked with cloud.', 'Slots limit traffic to 45 movements an hour.'],
     terminals: 'Terminals 1, 2 and 3. Terminal 3 (2014) serves international flights.', fuel: 'Jet A-1.',
     mech: [['Widened for the A380', '10L/28R was widened to 60 m, because the outer engines of an A380 hang beyond a 45 m runway and could suck in stones.'], ['High ground, warm air', 'At 2,461 ft and 30 °C, the density altitude is about 4,800 ft. That matters for the long flights to Europe and the Middle East.']],
     facts: ['It is the busiest airport in Latin America.', 'The runways were renumbered from 09/27 to 10/28 as the magnetic field drifted.'],
-    src: [w('São_Paulo/Guarulhos_International_Airport'), ['BAVirtual aerodrome briefing (simulation)', 'https://files.bavirtual.co.uk/bavirtual-docstore/om-c/aerodrome-briefings/south-america/SBGR.pdf'], ['OurAirports', 'https://ourairports.com/airports/SBGR/']],
+    src: [['ANAC certificate for SBGR', 'https://www.anac.gov.br/assuntos/legislacao/legislacao-1/portarias/2013/portaria-no-2987-sia-de-14-11-2013/@@display-file/arquivo_norma/PA2013-2987%20-%20Compilado%20at%C3%A9%20PA2017-1124.pdf'], w('São_Paulo/Guarulhos_International_Airport'), ['BAVirtual aerodrome briefing (simulation)', 'https://files.bavirtual.co.uk/bavirtual-docstore/om-c/aerodrome-briefings/south-america/SBGR.pdf'], ['OurAirports', 'https://ourairports.com/airports/SBGR/']],
   },
 }
