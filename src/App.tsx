@@ -13,6 +13,9 @@ const Holding = lazy(() => import('@/pages/Holding'))
 const Approach = lazy(() => import('@/pages/Approach'))
 const Simulator = lazy(() => import('@/pages/Simulator'))
 const Airport = lazy(() => import('@/pages/Airport'))
+const World = lazy(() => import('@/pages/World'))
+const Hub = lazy(() => import('@/pages/Hub'))
+const AirportEngineering = lazy(() => import('@/pages/AirportEngineering'))
 const Compare = lazy(() => import('@/pages/Compare'))
 const Procedures = lazy(() => import('@/pages/Procedures'))
 const Charts = lazy(() => import('@/pages/Charts'))
@@ -60,6 +63,9 @@ export default function App() {
             <Route path="/hub/approach" element={<Approach />} />
             <Route path="/hub/simulator" element={<Simulator />} />
             <Route path="/hub/:slug" element={<ArticlePage hub />} />
+            <Route path="/airports/world" element={<World />} />
+            <Route path="/airports/world/:iata" element={<Hub />} />
+            <Route path="/airports/engineering" element={<AirportEngineering />} />
             <Route path="/airports/compare" element={<Compare />} />
             <Route path="/airports/procedures" element={<Procedures />} />
             <Route path="/airports/charts" element={<Charts />} />

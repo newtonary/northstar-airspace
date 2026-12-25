@@ -4,6 +4,7 @@ import { ChevronDown, Menu, Search, Settings2, Snowflake, Wind, X } from 'lucide
 import { GROUPS, TOP } from '@/data/nav'
 import { ARTICLES } from '@/data/articles'
 import { AIRCRAFT } from '@/data/aircraft'
+import { HUBS, hubPath } from '@/data/hubs'
 import { setSettings, useSettings } from '@/lib/settings'
 import { useTraffic } from '@/services/traffic'
 import { Clock } from './Clock'
@@ -89,6 +90,7 @@ function SearchBox() {
     return [
       ...aircraft.filter((a) => has(a.cs, a.reg, a.hex)).slice(0, 5).map((a) => ({ label: a.cs || a.reg || a.hex, sub: `${a.type || 'Aircraft'} ${a.reg} on the map`, to: `/?sel=${a.hex}` })),
       ...[...TOP, ...GROUPS.flatMap((g) => g.items)].filter((i) => has(i.label)).slice(0, 5).map((i) => ({ label: i.label, sub: 'Page', to: i.to })),
+      ...HUBS.filter((h) => has(h.iata, h.icao, h.name, h.city)).slice(0, 4).map((h) => ({ label: h.short, sub: `${h.iata}, airport`, to: hubPath(h) })),
       ...AIRCRAFT.filter((a) => has(a.name, a.maker, ...a.icao)).slice(0, 4).map((a) => ({ label: a.name, sub: 'Aircraft type', to: `/database/${a.id}` })),
       ...ARTICLES.filter((a) => !a.hub && has(a.title, a.deck)).slice(0, 4).map((a) => ({ label: a.title, sub: 'Article', to: `/articles/${a.slug}` })),
     ].slice(0, 10)

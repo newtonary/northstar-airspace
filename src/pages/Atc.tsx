@@ -1,11 +1,45 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ExternalLink } from 'lucide-react'
 import { Ext, Notice, Page, Panel, Tabs, To } from '@/components/ui'
 import { EXCHANGES, FEEDS } from '@/data/atc'
 import { AIRPORTS, airport, type Icao } from '@/data/airports'
 import { GLOSSARY } from '@/data/glossary'
+import { COMMS, FEED_TEXT } from '@/data/hubComms'
+import { HUBS } from '@/data/hubs'
 
 const DOT = { Up: '#4fd39a', Down: '#ff8d85', Unknown: '#7189aa' }
+const GROUPS = [...new Set(COMMS.map((c) => c.group))]
+/** Radio at main airports elsewhere. */
+function WorldRadio() {
+  const [params] = useSearchParams()
+  const asked = COMMS.find((c) => c.iata === params.get('world')?.toUpperCase())
+  const [g, setG] = useState(asked?.group ?? GROUPS[0])
+  const [id, setId] = useState(asked?.iata ?? COMMS[0].iata)
+  const box = useRef<HTMLElement>(null)
+  useEffect(() => { if (asked) box.current?.scrollIntoView() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const c = COMMS.find((x) => x.iata === id)!
+  return (
+    <section ref={box} className="mt-10 scroll-mt-4">
+      <h2 className="mb-1 text-[27px]">Around the world</h2>
+      <p className="mb-4 max-w-[68ch] text-[16px] text-mute">The busiest airports in each region whose radio details could be found.</p>
+      <Tabs tabs={GROUPS.map((x) => ({ id: x, label: x }))} value={g} onChange={(x) => { setG(x); setId(COMMS.find((y) => y.group === x)!.iata) }} />
+      <div className="mt-4 flex flex-wrap gap-2">{COMMS.filter((x) => x.group === g).map((x) => <button key={x.iata} className="btn" aria-pressed={x.iata === id} onClick={() => setId(x.iata)}>{x.name}</button>)}</div>
+      <div className="mt-4 grid gap-5 lg:grid-cols-[1fr_1.35fr]">
+        <Panel title="Listening">
+          <p className="flex items-center gap-2 text-[15px]"><i className="h-2 w-2 shrink-0 rounded-full" style={{ background: { seen: DOT.Up, lookup: DOT.Unknown, none: DOT.Down }[c.feed] }} />{FEED_TEXT[c.feed]}</p>
+          {c.why && <p className="mt-2 text-[15px] text-mute">{c.why}</p>}
+          {c.feed === 'seen' && <p className="mt-2 text-[15px] text-mute">Volunteers run the receivers, so a feed can be off the air at any time.</p>}
+          {c.feed !== 'none' && <a className="btn mt-4" href={`https://www.liveatc.net/search/?icao=${c.icao.toLowerCase()}`} target="_blank" rel="noreferrer"><ExternalLink size={16} />{c.feed === 'seen' ? 'Listen on LiveATC' : 'Look for it on LiveATC'}</a>}
+          {HUBS.some((h) => h.iata === c.iata) && <p className="mt-4 text-[15px]"><To to={`/airports/world/${c.iata.toLowerCase()}`}>Runways and approaches at {c.name}</To></p>}
+        </Panel>
+        <Panel title={`${c.name} frequencies`} aside="MHz"><table className="data"><tbody>{c.freqs.map(([u, f]) => <tr key={u}><td>{u}</td><td>{f}</td></tr>)}</tbody></table><p className="mt-3 text-[13px] text-dim">{c.from}. Large airports use many more. Not for operational use.</p></Panel>
+      </div>
+      <div className="mt-4"><Notice><strong>In progress.</strong> We hope to add communications for more nations, with exchanges in the style of each region. Laws on receiving and sharing air traffic radio differ from country to country, so each one is checked first.</Notice></div>
+    </section>
+  )
+}
+
 export default function Atc() {
   const [ap, setAp] = useState<Icao>('CYYZ')
   const [ex, setEx] = useState(0)
@@ -15,7 +49,7 @@ export default function Atc() {
   const url = `https://www.liveatc.net/search/?icao=${ap.toLowerCase()}`
   const terms = GLOSSARY.filter((g) => (g.c === 'ATC' || ['SID', 'STAR', 'Holding pattern', 'Flight level', 'ILS', 'TAF', 'METAR', 'Go-around'].includes(g.t)) && (g.t + g.d).toLowerCase().includes(q.toLowerCase()))
   return (
-    <Page title="ATC Communications" deck="Where to listen to controllers in the region, and how to understand what they say.">
+    <Page title="ATC Communications" deck="Where to listen to controllers near home and around the world, and how to understand what they say.">
       <Tabs tabs={AIRPORTS.map((x) => ({ id: x.icao, label: x.short }))} value={ap} onChange={setAp} />
       <div className="mt-5 grid gap-5 lg:grid-cols-[1.35fr_1fr]">
         <Panel title="Listening options" aside="LiveATC.net listing">
@@ -30,6 +64,7 @@ export default function Atc() {
         <Panel title="Frequencies" aside="MHz"><table className="data"><tbody>{a.freqs.map((f) => <tr key={f.use}><td>{f.use}</td><td>{f.mhz}</td></tr>)}</tbody></table><p className="mt-3 text-[13px] text-dim">OurAirports, public domain. Not for operational use.</p></Panel>
       </div>
       <div className="mt-5"><Notice>Northstar does not play, record or rebroadcast radio traffic. LiveATC’s terms do not allow other sites to link straight to its audio streams, so the buttons open its own pages, where volunteers’ feeds are free for personal, non-commercial listening. <Ext href="https://liveatc.net/legal">LiveATC terms</Ext></Notice></div>
+      <WorldRadio />
       <h2 className="mb-3 mt-10 text-[27px]">Understand an exchange</h2>
       <Panel><Tabs tabs={EXCHANGES.map((x, i) => ({ id: String(i), label: x.title }))} value={String(ex)} onChange={(v) => { setEx(+v); setLn(0) }} />
         <div className="mt-5 grid gap-6 lg:grid-cols-[1.4fr_1fr]">

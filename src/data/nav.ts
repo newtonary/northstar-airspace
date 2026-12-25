@@ -28,6 +28,8 @@ export const GROUPS: NavGroup[] = [
   },
   {
     id: 'airports', label: 'Airports & Operations', icon: TowerControl, items: [
+      { to: '/airports/world', label: 'World Airports: Top 50' },
+      { to: '/airports/engineering', label: 'How Airports Work' },
       { to: '/airports/cyyz', label: 'Toronto Pearson (CYYZ)' },
       { to: '/airports/cytz', label: 'Billy Bishop (CYTZ)' },
       { to: '/airports/cyhm', label: 'Hamilton International (CYHM)' },
