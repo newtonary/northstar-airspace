@@ -143,3 +143,11 @@ input[type='range'] { width: 100%; accent-color: var(--color-accent); height: 28
   figure, table, h2, h3 { break-inside: avoid; }
   h2, h3 { break-after: avoid; }
 }
+/* Two range inputs sharing one track: only the handles take the pointer. */
+.twin input { position: absolute; inset: 0; background: transparent; appearance: none; pointer-events: none; }
+.twin input::-webkit-slider-runnable-track { background: transparent; }
+.twin input::-moz-range-track { background: transparent; }
+.twin input::-webkit-slider-thumb { appearance: none; pointer-events: auto; width: 16px; height: 16px; border-radius: 50%; background: #dff1ff; border: 3px solid var(--color-accent); }
+.twin input::-moz-range-thumb { pointer-events: auto; width: 11px; height: 11px; border-radius: 50%; background: #dff1ff; border: 3px solid var(--color-accent); }
+/* The sky behind the globe. */
+.stars { background: radial-gradient(1px 1px at 12% 18%, #cfe5ff, transparent), radial-gradient(1.4px 1.4px at 78% 12%, #ffffff, transparent), radial-gradient(1px 1px at 34% 72%, #a9c9f5, transparent), radial-gradient(1.2px 1.2px at 62% 44%, #dcebff, transparent), radial-gradient(1px 1px at 91% 66%, #b9d4fa, transparent), radial-gradient(1px 1px at 47% 28%, #8fb2e4, transparent), radial-gradient(1.6px 1.6px at 22% 88%, #ffffff, transparent), #04091a; background-size: 340px 340px, 420px 420px, 290px 290px, 510px 510px, 380px 380px, 230px 230px, 610px 610px, auto; }

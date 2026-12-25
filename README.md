@@ -1,6 +1,6 @@
 # Northstar Airspace
 
-Aircraft tracking, weather and flight-engineering analysis for the Greater Toronto and Hamilton Area.
+Worldwide aircraft tracking, with weather and flight-engineering analysis centred on the Greater Toronto and Hamilton Area (GTHA).
 By **Ata Ul Haye Ahmad**, Mechanical Engineering student at McMaster University. Part of Northstar Intelligence.
 
 **Site:** https://newtonary.github.io/northstar-airspace/
@@ -9,7 +9,12 @@ By **Ata Ul Haye Ahmad**, Mechanical Engineering student at McMaster University.
 
 ## What is in it
 
-- **Live map** of aircraft within 50 nm, with trails, filters, runways, radar and per-aircraft physics. If no live source answers, it plays a labelled recording of a real day.
+- **Live map of the whole world**, opening on the GTHA. A tilted 3D globe with aircraft at their height, or a flat 2D map. If no live source answers, it plays a labelled recording of a real day worldwide.
+- **Filters** for helicopters, military, cargo (with a list of operators), business, light and passenger aircraft, altitude, speed, airline, type, phase and emergency codes.
+- **Aircraft details**: usual route, progress along it, trip fuel and CO2 estimates, and live physics.
+- **45 aircraft symbols** drawn from real spans, sweeps and engine counts, flat and in 3D (`src/lib/planform.ts`).
+- **Emergencies and squawk codes**: live 7500, 7600 and 7700 list, a code reader, and everything found in a full recorded day.
+- **Northstar Wire**: a side bar that mixes events worked out from the map with posts by aviation accounts on Bluesky.
 - **Weather Centre** with forecasts, winds aloft, and METAR and TAF decoding.
 - **Approach replay** of 1,773 real landings, with altitude, speed, vertical rate and bank on linked charts.
 - **Holding, fuel and performance** tools, and a point-mass **flight simulator**.
@@ -23,13 +28,17 @@ Reported values carry a blue diamond and estimated values an amber ring, everywh
 ### Analytics and 3D
 
 - **Flight Analytics** works in the browser on the recorded days: runway use through the day, landing spacing, approach corridor bands for height, speed and energy, a ranking of unusual arrivals with replay links, approach-quality checks, winds measured by aircraft, and a 30-day wind rose and runway usability from official station readings.
-- **3D map**: aircraft and trails at their height (drawn 5 times larger), a follow camera, an orbit, and every path of a recorded day coloured by altitude with a time-lapse. It is a custom WebGL2 layer in `src/components/Flights3D.tsx`. Links work: `/?view=3d&paths=1`.
+- **The whole world** tab counts a full day from 55,458 aircraft: traffic by hour, altitude, type, airline and cargo operator.
+- **3D map**: heights are drawn larger than life, 5 times near the ground and more on the globe. There is a follow camera, an orbit, and every path of a recorded GTHA day with a time-lapse. The WebGL2 layers are `src/components/Fleet.tsx` (all aircraft in a few instanced draws) and `Flights3D.tsx`.
+- **Links** open a view: `/?at=51.5,-0.2,10` (latitude, longitude, zoom), `/?view=2d`, `/?show=cargo,military`, `/?show=emergency`, `/?sel=<hex>`, `/?paths=1`, `/?day=2026-12-22&t=4862` (seconds after 00:00 UTC).
 
 ### When a source fails
 
 | Data | Main source | Backups |
 | --- | --- | --- |
-| Aircraft | adsb.lol through the relay | the relay's last good copy (60 s), then labelled recorded days |
+| Aircraft near the map centre | adsb.lol through the relay, every 20 to 30 s | the relay's last good copy (60 s), then labelled recorded days |
+| Aircraft worldwide | adsb.lol through the relay, every 3 to 10 min | the relay's last good copy (15 to 30 min), then a recorded day worldwide |
+| Base map | OpenFreeMap | GTHA map file in this repository and Natural Earth land |
 | Forecast | Open-Meteo | MET Norway, then the last forecast saved in the browser (up to a day old, with its age) |
 | Airport readings | Environment and Climate Change Canada stations, every 3 min | METAR through the relay, then a scheduled snapshot |
 | Warnings, air quality | Environment and Climate Change Canada | none |
@@ -64,7 +73,7 @@ npm run preview
 | Aircraft positions (adsb.lol) | No (no CORS header) | Through the relay in [`worker/`](worker/README.md) |
 | METAR and TAF | No (no CORS header) | Relay, or a snapshot that a scheduled workflow saves to the `data` branch. GitHub often runs it hours late, and the site marks old reports |
 
-The relay is a small Cloudflare Worker on the free plan, with no key and no secret. [Setup takes four steps](worker/README.md).
+The relay is a small Cloudflare Worker on the free plan. It needs a free adsb.lol key to be dependable. [Setup](worker/README.md).
 
 | Variable | Set in | Purpose |
 | --- | --- | --- |
@@ -90,6 +99,8 @@ React, TypeScript, Vite, Tailwind CSS, MapLibre GL, PMTiles, KaTeX, PDF.js and L
 
 **Recorded days.** `scripts/refresh-archive.sh 2026-12-22` streams a day from the [adsb.lol archive](https://github.com/adsblol/globe_history_2026), keeps flights in the area, finds landings and holds, and drops all but the newest three days. Times in the files are UTC.
 
+**Recorded world.** `scripts/extract_world.py` streams the same archive for every aircraft on Earth, and `scripts/pack_world.ts` writes one compact file per hour (`src/lib/worldcodec.ts`) and the summary behind the analytics. The map downloads only the hour it is showing, about 0.7 MB.
+
 ## Methods and checks
 
 - Landing detection uses position against the extended centreline, track and descent. Median final angle: 3.04° on Pearson 24L (158 landings) and 3.01° on 05 (191), against a published 3°.
@@ -99,6 +110,10 @@ React, TypeScript, Vite, Tailwind CSS, MapLibre GL, PMTiles, KaTeX, PDF.js and L
 ## Known limits
 
 - ADS-B comes from volunteers' receivers, so low or shielded aircraft can be missing. Destinations are inferred, not broadcast.
+- Worldwide coverage follows the volunteers: dense over North America and Europe, thin over oceans, Africa, Russia and China. Between worldwide updates, positions are carried forward from the last speed and track.
+- Routes are the usual ones for a flight number, from a community list. They are not filed plans, and are hidden when they do not fit the aircraft's position.
+- Military aircraft appear only when they transmit. Cargo means an all-cargo airline or a freighter type, not belly freight.
+- An emergency code is what a transponder sent, not a confirmed event.
 - Aircraft mass is unknown, so fuel, thrust and lift coefficient are estimates.
 - Procedures on the site are drawn as examples. Official plates are linked, because NAV CANADA's terms do not allow copies here.
 - LiveATC does not allow other sites to embed its streams, so the ATC page links to it.

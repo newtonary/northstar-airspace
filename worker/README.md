@@ -6,7 +6,7 @@ This Worker passes their public data through. It runs on Cloudflare's free plan 
 1. Create a free account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
 2. In this folder, run `npx wrangler login` and then `npx wrangler deploy`. The command prints an address such as `https://northstar-relay.<your-subdomain>.workers.dev`.
    Without a terminal: create a Worker from the Hello World starter in the Cloudflare dashboard, choose **Edit code**, replace everything with [`relay.js`](relay.js) and press **Deploy**.
-3. Open that address with `/aircraft` on the end. You should see JSON.
+3. Open that address with `/aircraft` on the end. You should see JSON. The other routes are `/aircraft?lat=51&lon=0` (150 nm around a whole-degree point), `/world`, `/world/other`, `/mil` and `/aero`.
 4. The site uses `https://northstar-relay.northstar-airspace.workers.dev`, set in `.github/workflows/deploy.yml`. A repository Actions variable named `RELAY_URL` overrides it. Run the **Deploy** workflow after changing it. The address is public, not a secret.
    To use it only in your own browser, paste it under **About → Settings** on the site.
 
@@ -17,6 +17,8 @@ adsb.lol allows 500 requests a day per address without a key, and Cloudflare Wor
 1. Get one at [adsb.lol/mmb](https://www.adsb.lol/mmb). An anonymous key takes a minute and lasts a month. A key requested with a description of the project allows 1,000 requests a day.
 2. In Cloudflare open the Worker, **Settings → Variables and Secrets → Add**, type **Secret**, name `ADSBLOL_KEY`, and paste the key. Never put it in this repository.
 
-Answers are kept for 20 seconds and shared between visitors, so 1,000 requests cover about five and a half hours of viewing a day. If adsb.lol does not answer, the relay repeats its last good answer for up to 60 seconds and then the site plays labelled recordings. adsb.fi and OpenSky were tried as second sources, but both refuse requests from Workers.
+Answers are shared between visitors: 20 to 30 seconds for the area being looked at, 3 minutes for airliners worldwide, 10 minutes for other types. One open map uses about 210 requests an hour, so 1,000 cover nearly five hours of viewing a day. People who run a receiver for adsb.lol get 7,200. If adsb.lol does not answer, the relay repeats its last good answer (60 seconds for an area, 15 to 30 minutes worldwide) and then the site plays labelled recordings.
+
+`relay.js` is built from `index.ts` and the aircraft type list by `scripts/build_relay.sh`. Run it after changing either one. adsb.fi and OpenSky were tried as second sources, but both refuse requests from Workers.
 
 If the site moves to another address, change `ALLOWED_ORIGINS` in `wrangler.toml` and deploy again.

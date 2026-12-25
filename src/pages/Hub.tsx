@@ -34,7 +34,7 @@ export default function Hub() {
   const steep = STEEP[h.iata]
   const dist = Array.from({ length: 21 }, (_, k) => k / 2)
   return (
-    <Page key={h.icao} wide title={h.name} deck={n.use} actions={<Link className="btn" to="/airports/world">All 50 airports</Link>}>
+    <Page key={h.icao} wide title={h.name} deck={n.use} actions={<div className="flex flex-wrap gap-2"><Link className="btn" to={`/?at=${h.lat},${h.lon},10.5`}>Live map here</Link><Link className="btn" to="/airports/world">All 50 airports</Link></div>}>
       <div className="mb-6 grid grid-cols-2 gap-5 border-y border-line py-5 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="ICAO and IATA" value={`${h.icao} / ${h.iata}`} /><Stat label="Passengers in 2025" value={h.pax.toFixed(1)} unit={`million, no. ${h.rank}`} /><Stat label="Elevation" value={int(h.elev)} unit={`ft (${Math.round(h.elev * FT_M)} m)`} />
         <Stat label="Longest runway" value={int(rs[0].ft * FT_M)} unit={`m, ${rs[0].ids.join('/')}`} /><Stat label="Site" value={n.area ? int(n.area) : 'n/a'} unit={n.area ? 'ha' : undefined} /><Stat label="Control tower" value={n.tower ?? 'n/a'} unit={n.tower ? 'm high' : undefined} />

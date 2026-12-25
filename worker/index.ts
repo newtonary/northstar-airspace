@@ -1,9 +1,16 @@
+import { TYPES, look } from '../src/data/fleet'
+
 /**
- * Northstar relay. A small Cloudflare Worker that lets a static site read two public feeds that do not send CORS headers.
- *   GET /aircraft  aircraft within 50 nm of the GTA (adsb.lol), cached for 20 s
- *   GET /aero      METAR and TAF for CYYZ, CYTZ and CYHM (aviationweather.gov), cached for 5 min
- * The area and stations are fixed so that it cannot be used as an open proxy. It stores nothing.
- * adsb.lol limits each address to 500 requests a day and Workers share addresses, so it needs a free key in the secret ADSBLOL_KEY.
+ * Northstar relay. A small Cloudflare Worker that lets a static site read public feeds that do not send CORS headers.
+ *   GET /aircraft                aircraft within 50 nm of the GTHA (adsb.lol), cached for 20 s
+ *   GET /aircraft?lat=51&lon=0   aircraft within 150 nm of a whole-degree point anywhere, cached for 30 s
+ *   GET /world                   every airliner and regional aircraft adsb.lol can see, cached for 3 min
+ *   GET /world/other             business, light, rotary and military types, cached for 10 min
+ *   GET /mil                     aircraft adsb.lol marks as military, cached for 10 min
+ *   GET /aero                    METAR and TAF for CYYZ, CYTZ and CYHM (aviationweather.gov), cached for 5 min
+ * Routes are fixed and coordinates are whole numbers, so it cannot be used as an open proxy. It stores nothing.
+ * adsb.lol limits each address to 500 requests a day and Workers share addresses, so it needs a free key in the secret ADSBLOL_KEY
+ * (1,000 a day, or 7,200 for people who run a receiver for them). The cache times above are set to stay inside that.
  */
 /** Sites that may read the relay unless ALLOWED_ORIGINS says otherwise. */
 const ORIGINS = 'https://newtonary.github.io,http://localhost:5173,http://localhost:4173'
@@ -11,22 +18,36 @@ const ORIGINS = 'https://newtonary.github.io,http://localhost:5173,http://localh
 interface Env { ALLOWED_ORIGINS?: string; ADSBLOL_KEY?: string }
 interface Ctx { waitUntil(p: Promise<unknown>): void }
 
-const LOL = 'https://api.adsb.lol/v2/point/43.55/-79.65/50'
+const LOL = 'https://api.adsb.lol/v2'
 const AWC = 'https://aviationweather.gov/api/data'
 const IDS = 'CYYZ,CYTZ,CYHM'
 const UA = { 'User-Agent': 'northstar-relay/1.0' }
 
-const get = async (u: string, headers: Record<string, string> = {}): Promise<any> => {
-  const r = await fetch(u, { headers: { ...UA, ...headers }, signal: AbortSignal.timeout(9000) })
-  if (r.status === 204) return []
+const get = async (u: string, headers: Record<string, string> = {}) => {
+  const r = await fetch(u, { headers: { ...UA, ...headers }, signal: AbortSignal.timeout(20000) })
   if (!r.ok) throw new Error(`${new URL(u).hostname} answered ${r.status}`)
-  return r.json()
+  return r
 }
+const json = async (u: string): Promise<any> => { const r = await get(u); return r.status === 204 ? [] : r.json() }
+/** Passed on as it arrives: the worldwide answers are several megabytes and a free Worker has little time to read them. */
+const lol = (path: string) => async (env: Env) => (await get(LOL + path, env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {})).body!
 
-const aircraft = async (env: Env) => ({ ...(await get(LOL, env.ADSBLOL_KEY ? { 'x-api-key': env.ADSBLOL_KEY } : {})), source: 'adsb.lol' })
-const ROUTES: Record<string, { ttl: number; keep: number; load: (env: Env) => Promise<unknown> }> = {
-  '/aircraft': { ttl: 20, keep: 60, load: aircraft },
-  '/aero': { ttl: 300, keep: 7200, load: async () => { const [metar, taf] = await Promise.all([get(`${AWC}/metar?ids=${IDS}&format=json`), get(`${AWC}/taf?ids=${IDS}&format=json`)]); return { metar, taf, fetched: Math.floor(Date.now() / 1000) } } },
+const airline = (c: string) => ['airliner', 'regional'].includes(look(c).klass)
+interface Route { ttl: number; keep: number; load: (env: Env) => Promise<BodyInit> }
+const ROUTES: Record<string, Route> = {
+  '/aircraft': { ttl: 20, keep: 60, load: lol('/point/43.55/-79.65/50') },
+  '/world': { ttl: 180, keep: 900, load: lol('/type/' + TYPES.filter(airline).join()) },
+  '/world/other': { ttl: 600, keep: 1800, load: lol('/type/' + TYPES.filter((c) => !airline(c)).join()) },
+  '/mil': { ttl: 600, keep: 1800, load: lol('/mil') },
+  '/aero': { ttl: 300, keep: 7200, load: async () => { const [metar, taf] = await Promise.all([json(`${AWC}/metar?ids=${IDS}&format=json`), json(`${AWC}/taf?ids=${IDS}&format=json`)]); return JSON.stringify({ metar, taf, fetched: Math.floor(Date.now() / 1000) }) } },
+}
+/** The route for an address, and the name its answer is stored under. */
+export function pick(url: URL): { route: Route; key: string } | null {
+  const route = ROUTES[url.pathname], lat = url.searchParams.get('lat'), lon = url.searchParams.get('lon')
+  if (!route) return null
+  if (url.pathname !== '/aircraft' || (lat === null && lon === null)) return { route, key: url.pathname }
+  if (!/^-?\d{1,2}$/.test(lat ?? '') || !/^-?\d{1,3}$/.test(lon ?? '') || Math.abs(+lat!) > 85 || Math.abs(+lon!) > 180) return null
+  return { route: { ttl: 30, keep: 60, load: lol(`/point/${+lat!}/${+lon!}/150`) }, key: `/aircraft/${+lat!}/${+lon!}` }
 }
 
 export const allowed = (origin: string | null, list = '') => {
@@ -37,23 +58,27 @@ export const allowed = (origin: string | null, list = '') => {
 
 export default {
   async fetch(req: Request, env: Env, ctx: Ctx): Promise<Response> {
-    const url = new URL(req.url), route = ROUTES[url.pathname]
+    const url = new URL(req.url), found = pick(url), route = found?.route
     const origin = allowed(req.headers.get('Origin'), env.ALLOWED_ORIGINS ?? ORIGINS)
     const cors: Record<string, string> = { Vary: 'Origin', ...(origin && { 'Access-Control-Allow-Origin': origin }) }
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' } })
-    if (req.method !== 'GET' || !route) return Response.json({ error: 'Use GET /aircraft or GET /aero' }, { status: 404, headers: cors })
+    if (req.method !== 'GET' || !found || !route) return Response.json({ error: 'Use GET /aircraft, /world, /world/other, /mil or /aero' }, { status: 404, headers: cors })
     if (req.headers.get('Origin') && !origin) return Response.json({ error: 'Origin not allowed' }, { status: 403, headers: cors })
     // One cache entry per route, shared by all visitors, keeps the load on the free sources low.
     const cache = (globalThis as any).caches?.default as Cache | undefined
-    const key = new Request(url.origin + url.pathname)
-    const spare = new Request(`${url.origin}${url.pathname}/last-good`)
+    const key = new Request(url.origin + found.key)
+    const spare = new Request(`${url.origin}${found.key}/last-good`)
     const hit = await cache?.match(key)
     if (hit) return new Response(hit.body, { headers: { ...Object.fromEntries(hit.headers), ...cors } })
     try {
-      const body = JSON.stringify(await route.load(env))
+      const body = await route.load(env)
       const headers = { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${route.ttl}` }
-      if (cache) ctx.waitUntil(Promise.all([cache.put(key, new Response(body, { headers })), cache.put(spare, new Response(body, { headers: { ...headers, 'Cache-Control': `public, max-age=${route.keep}` } }))]))
-      return new Response(body, { headers: { ...headers, ...cors } })
+      const out = new Response(body, { headers: { ...headers, ...cors } })
+      if (cache) {
+        const a = new Response(out.clone().body, { headers }), b = new Response(out.clone().body, { headers: { ...headers, 'Cache-Control': `public, max-age=${route.keep}` } })
+        ctx.waitUntil(Promise.all([cache.put(key, a), cache.put(spare, b)]))
+      }
+      return out
     } catch (e) {
       // Every source failed: hand out the last good copy for a short while. It carries its own time, so the site can show its age.
       const last = await cache?.match(spare)
