@@ -24,7 +24,7 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_RELAY_URL: ${{ vars.RELAY_URL }}
+          VITE_RELAY_URL: ${{ vars.RELAY_URL || 'https://northstar-relay.northstar-airspace.workers.dev' }}
           VITE_SNAPSHOT_URL: https://raw.githubusercontent.com/${{ github.repository }}/data/aero.json
       - uses: actions/upload-pages-artifact@v3
         with:
