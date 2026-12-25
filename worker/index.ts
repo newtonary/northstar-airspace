@@ -10,7 +10,7 @@ import { TYPES, look } from '../src/data/fleet'
  *   GET /aero                    METAR and TAF for CYYZ, CYTZ and CYHM (aviationweather.gov), cached for 5 min
  * Routes are fixed and coordinates are whole numbers, so it cannot be used as an open proxy. It stores nothing.
  * adsb.lol limits each address to 500 requests a day and Workers share addresses, so it needs a free key in the secret ADSBLOL_KEY
- * (500 a day for an anonymous key, 1,000 for one requested by form, 7,200 for people who run a receiver for them). The cache times above are set to stay inside that.
+ * (1,000 a day for one requested by form; anonymous keys are refused from Workers, 7,200 for people who run a receiver for them). The cache times above are set to stay inside that.
  */
 /** Sites that may read the relay unless ALLOWED_ORIGINS says otherwise. */
 const ORIGINS = 'https://newtonary.github.io,http://localhost:5173,http://localhost:4173'
