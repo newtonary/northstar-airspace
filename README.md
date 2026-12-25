@@ -14,7 +14,7 @@ By **Ata Ul Haye Ahmad**, Mechanical Engineering student at McMaster University.
 - **Approach replay** of 1,773 real landings, with altitude, speed, vertical rate and bank on linked charts.
 - **Holding, fuel and performance** tools, and a point-mass **flight simulator**.
 - **Airports**: runways to scale, comparison, history, example procedures, and a document library with a PDF viewer.
-- **15 articles and 5 long pages** with equations, references and interactive figures, including a lattice Boltzmann wind tunnel that runs in the browser.
+- **22 articles in six subjects and 5 long pages** with equations, references and interactive figures. Partial differential equations have their own section, led by a fuel burn article that solves a transport, a probability and an optimal-altitude equation in the browser. Another article runs a lattice Boltzmann wind tunnel that runs in the browser.
 - **Winter Mode** and **Motion** switches. Motion starts off if the device asks for reduced motion.
 
 Reported values carry a blue diamond and estimated values an amber ring, everywhere on the site.
