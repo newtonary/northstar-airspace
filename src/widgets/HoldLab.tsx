@@ -9,7 +9,7 @@ import { Lab } from './Lab'
 
 const SEG = [SERIES[0], SERIES[1], SERIES[0], '#e9f1fc']
 export function HoldLab() {
-  const [alt, setAlt] = useState(9000), [ias, setIas] = useState(220), [ws, setWs] = useState(30), [wd, setWd] = useState(290), [inb, setInb] = useState(237)
+  const [alt, setAlt] = useState(9000), [ias, setIas] = useState(220), [ws, setWs] = useState(30), [wd, setWd] = useState(290), [inb, setInb] = useState(227)
   const [dir, setDir] = useState<1 | -1>(1), [fix, setFix] = useState(true), [hdg, setHdg] = useState(200)
   const tas = casToTas(ias, alt), legS = alt > 14000 ? 90 : 60
   const h = useMemo(() => flyHold({ tas, ws, wd, inbound: inb, dir, legS, bank: 25, correct: fix }), [tas, ws, wd, inb, dir, legS, fix])

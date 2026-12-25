@@ -98,7 +98,7 @@ export function Stability() {
 }
 
 export function Wind() {
-  const [gs, setGs] = useState(140), [wd, setWd] = useState(290), [ws, setWs] = useState(25), [rwy, setRwy] = useState(237)
+  const [gs, setGs] = useState(140), [wd, setWd] = useState(290), [ws, setWs] = useState(25), [rwy, setRwy] = useState(227)
   const a = (wd - rwy) * D2R, head = ws * Math.cos(a), cross = ws * Math.sin(a)
   const crab = Math.asin(Math.max(-1, Math.min(1, cross / gs))) / D2R
   const g = gs * Math.cos(crab * D2R) - head
@@ -109,7 +109,7 @@ export function Wind() {
       <Slider label="Wind from" value={wd} set={setWd} min={0} max={359} unit="°" />
       <Slider label="Wind speed" value={ws} set={setWs} min={0} max={Math.min(150, gs - 20)} unit="kt" />
       <div className="grid grid-cols-2 gap-3"><Stat label="Ground speed" value={g.toFixed(0)} unit="kt" /><Stat label={head >= 0 ? 'Headwind' : 'Tailwind'} value={Math.abs(head).toFixed(0)} unit="kt" /><Stat label="Crosswind" value={Math.abs(cross).toFixed(0)} unit="kt" /><Stat label="Crab angle" value={Math.abs(crab).toFixed(1)} unit={`° ${crab >= 0 ? 'right' : 'left'}`} /></div>
-    </>} note="The starting values are a Pearson approach to runway 24L (true track 237°) with a gusty northwesterly.">
+    </>} note="The starting values are a Pearson approach to runway 24L (true track 227°) with a gusty northwesterly.">
       <div className="mx-auto max-w-[520px]"><WindTriangle gs={g} trk={rwy} ws={ws} wd={wd} /></div>
     </Lab>
   )

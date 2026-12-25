@@ -91,7 +91,7 @@ export function Photo({ id, alt, className = '', ratio = '16/9', caption, credit
     <figure className={className}>
       <div className="overflow-hidden rounded-xl bg-[#0b1a30]" style={{ aspectRatio: ratio }}>
         {ok ? <img src={src} alt={alt} loading="lazy" className="h-full w-full object-cover" onError={() => setOk(false)} />
-          : <div className="grid h-full place-items-center p-4 text-center text-[14px] text-mute"><a className="link" href={page} target="_blank" rel="noreferrer">Photo unavailable here. View it on Wikimedia Commons</a></div>}
+          : <div className="grid h-full place-items-center p-4 text-center text-[14px] text-mute">{credit ? <a className="link" href={page} target="_blank" rel="noreferrer">Photo unavailable here. View it on Wikimedia Commons</a> : 'Photo unavailable'}</div>}
       </div>
       {(caption || credit) && <figcaption className="mt-1.5 text-[13px] leading-snug text-dim">{caption && <span className="text-mute">{caption} </span>}
         {credit && <a href={page} target="_blank" rel="noreferrer" className="hover:text-ice">Photo: {c?.author || 'Wikimedia Commons'}{c?.license && `, ${c.license}`}</a>}</figcaption>}

@@ -37,7 +37,7 @@ export default function Simulator() {
     const m = p.land ? landingMass(ac) : typicalMass(ac)
     const wide = ac.category === 'Wide-body jet' && !p.land ? 1.08 : 1
     const t = trim(ac, m, casToTas(cas * wide, p.alt), p.alt, p.gam, { flaps: p.flaps, gear: p.gear, brakes: false }, p.bank)
-    const st = { ...t.s, chi: 237 * D2R, V: t.s.V + (p.kick ?? 0) * KT_MS }
+    const st = { ...t.s, chi: 227 * D2R, V: t.s.V + (p.kick ?? 0) * KT_MS }
     ref.current.s = st; ref.current.vsT = st.V * Math.sin(st.gam)
     hist.current = []; path.current = [[0, 0]]
     setS(st); setPre(p); setEnd(''); setRun(false)

@@ -1,0 +1,7 @@
+name = "northstar-relay"
+main = "index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Sites that may read the relay, separated by commas.
+ALLOWED_ORIGINS = "https://newtonary.github.io,http://localhost:5173,http://localhost:4173"

@@ -14,7 +14,7 @@ For a lift-off speed of 145 kt, 15 kt of headwind cuts the ground roll by about 
 
 The sideways component must be resisted by the rudder, the ailerons and finally the tyres. Limits for airliners on a dry runway are typically 30 to 38 kt, falling steeply when the surface is slippery, because the tyres then provide the smallest share.
 
-This is why Pearson has two directions. Three runways lie close to 057°/237° true and serve the prevailing westerlies. Runways 15L/33R and 15R/33L exist for the strong northwesterlies that follow winter cold fronts. Using them costs capacity, and the delays spread across the network.
+This is why Pearson has two directions. Three runways lie close to 047°/227° true and serve the prevailing westerlies. Runways 15L/33R and 15R/33L exist for the strong northwesterlies that follow winter cold fronts. Using them costs capacity, and the delays spread across the network.
 
 ## On approach
 
