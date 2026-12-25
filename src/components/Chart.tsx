@@ -58,6 +58,15 @@ export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) =>
   const Y = (v: number) => T + H - ((v - y0) / (y1 - y0 || 1)) * H
   const at = cursor ?? hov
   const nearest = (d: Series['data'], v: number) => d.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a), d[0])
+  /** Value at the cursor: interpolated along lines, nearest for bars, nothing outside the data. */
+  const read = (s: Series, v: number): [number, number | null] => {
+    if (s.bars) return nearest(s.data, v)
+    for (let i = 1; i < s.data.length; i++) {
+      const [a, p] = s.data[i - 1], [b, q] = s.data[i]
+      if ((v - a) * (v - b) <= 0) return p === null || q === null || a === b ? (Math.abs(v - a) < Math.abs(v - b) ? [a, p] : [b, q]) : [v, p + ((q - p) * (v - a)) / (b - a)]
+    }
+    return [v, null]
+  }
   const snap = at === null || at === undefined ? null : at
   const move = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
@@ -97,13 +106,13 @@ export function Chart({ series, height = 210, x, y, xFmt = String, yFmt = (v) =>
         {marks?.map((m) => <g key={m.label}><circle cx={X(m.x)} cy={Y(m.y)} r="5" fill="#e9f1fc" stroke="#0b1a30" strokeWidth="2" /><text x={X(m.x) + (X(m.x) > L + W * 0.7 ? -9 : 9)} y={Y(m.y) - 8} textAnchor={X(m.x) > L + W * 0.7 ? 'end' : 'start'} fontSize="13" fill="#e9f1fc">{m.label}</text></g>)}
         {snap !== null && snap >= Math.min(x0, x1) && snap <= Math.max(x0, x1) && <g>
           <line x1={X(snap)} x2={X(snap)} y1={T} y2={T + H} stroke="#cfe3f8" strokeOpacity=".5" />
-          {series.map((s, i) => { const n = nearest(s.data, snap); return n[1] === null || s.bars ? null : <circle key={s.name} cx={X(n[0])} cy={Y(n[1])} r="4.500" fill={col(s, i)} stroke="#0b1a30" strokeWidth="2" /> })}
+          {series.map((s, i) => { const n = read(s, snap); return n[1] === null || Number.isNaN(n[1]) || s.bars ? null : <circle key={s.name} cx={X(n[0])} cy={Y(n[1])} r="4.500" fill={col(s, i)} stroke="#0b1a30" strokeWidth="2" /> })}
         </g>}
       </svg>}
       {snap !== null && w > 0 && (
         <div className="pointer-events-none absolute z-20 rounded-lg border border-line bg-[#0b1a30] px-2.5 py-1.5 text-[13px] leading-snug shadow-lg" style={{ top: T + (series.length > 1 ? 24 : 0), ...(X(snap) > w / 2 ? { right: w - X(snap) + 10 } : { left: X(snap) + 10 }) }}>
           <div className="text-dim">{xFmt(+snap.toFixed(2))}</div>
-          {series.map((s) => { const n = nearest(s.data, snap); return <div key={s.name}>{series.length > 1 && <span className="text-mute">{s.name}: </span>}{n[1] === null ? 'n/a' : yFmt(n[1])}</div> })}
+          {series.map((s) => { const n = read(s, snap); return n[1] === null && series.length > 1 ? null : <div key={s.name}>{series.length > 1 && <span className="text-mute">{s.name}: </span>}{n[1] === null ? 'n/a' : yFmt(n[1])}</div> })}
         </div>
       )}
     </div>

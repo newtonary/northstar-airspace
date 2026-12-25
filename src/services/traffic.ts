@@ -181,7 +181,7 @@ export function startRecorded(day = state.day, message = 'Recorded traffic', at?
   clearTimeout(timer)
   hist.clear()
   day0 = Date.parse(day + 'T00:00:00Z') / 1000
-  const sod = at ?? (Date.now() / 1000) % 86400 // same time of day as now
+  const sod = at ?? 19.5 * 3600 // mid-afternoon in Toronto, when the airports are busy
   anchor = { real: Date.now() / 1000, sim: day0 + sod }
   loadedKey = ''; loaded = []
   emit({ mode: 'recorded', status: 'connecting', day, message, provider: 'adsb.lol archive', t: day0 + sod, aircraft: [] })

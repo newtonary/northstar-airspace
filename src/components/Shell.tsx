@@ -164,7 +164,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <NavLink to="/about#settings" className="btn hidden !px-2 sm:inline-flex" aria-label="Data settings"><Settings2 size={17} /></NavLink>
         </header>
         <main id="main" className={'relative flex-1 ' + (map ? 'overflow-hidden' : 'overflow-y-auto')}>
-          {!map && <div className="pointer-events-none sticky top-0 z-0 -mb-[100dvh] h-[100dvh] overflow-hidden"><NightScene star={false} className="opacity-60 [mask-image:linear-gradient(#000,rgb(0_0_0/.45))]" /><Snow density={0.5} /></div>}
+          {!map && <div className="pointer-events-none sticky top-0 z-0 -mb-[100dvh] h-[100dvh] overflow-hidden"><NightScene star={false} className="opacity-70 [mask-image:linear-gradient(#000_55%,rgb(0_0_0/.22)_75%)]" /><Snow density={0.5} /></div>}
           <div className={map ? 'h-full' : 'relative z-10 flex min-h-full flex-col'}>
             {children}
             {!map && <Footer />}

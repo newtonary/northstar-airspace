@@ -6,7 +6,7 @@ import { AircraftLayer, FLOW_COLOR } from '@/components/AircraftLayer'
 import { AircraftPanel } from '@/components/AircraftPanel'
 import { WxIcon } from '@/components/WxIcon'
 import { Estimated, Reported, Stat } from '@/components/ui'
-import { NightScene, Snow } from '@/components/Sky'
+import { Snow } from '@/components/Sky'
 import { secondOfDay, setPlayback, startLive, startRecorded, useTraffic, type Aircraft } from '@/services/traffic'
 import { useAero, useNow, useWeather, wmo } from '@/services/weather'
 import { localInsights } from '@/lib/insights'
@@ -133,7 +133,7 @@ export default function Live() {
         {t.mode === 'recorded' && <div className="panel absolute bottom-3 left-3 z-20 max-w-[calc(100%-70px)] !bg-[#0b1a30]/90 p-3">
           <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]"><span className="text-est">Recorded traffic, {longDate(t.day + 'T12:00Z')}</span><button className="link" onClick={startLive}>Try the live feed</button></div>
           <Playback />
-          {t.message !== 'Recorded traffic' && <p className="mt-1 max-w-[46ch] text-[13px] text-mute">{t.message} <Link className="link" to="/about#settings">Set up live data</Link></p>}
+          {t.message !== 'Recorded traffic' && <p className="mt-1 text-[13px] text-mute">{t.message} <Link className="link" to="/about#settings">Set up live data</Link></p>}
         </div>}
         {t.mode === 'live' && t.status !== 'ok' && <div className="panel absolute bottom-3 left-3 z-20 p-3 text-[14px]">{t.message}. <button className="link" onClick={() => startRecorded()}>Show recorded traffic</button></div>}
         {h && hover && <div className="panel pointer-events-none absolute z-30 w-[210px] !bg-[#0b1a30] p-3 text-[14px]" style={{ left: Math.min(hover.x + 14, innerWidth - 480), top: Math.max(8, hover.y - 40) }}>
@@ -163,7 +163,6 @@ export default function Live() {
         ) : <button className="btn absolute right-3 top-3 z-20 !bg-[#0b1a30]/90 max-md:hidden" onClick={() => setSide(true)}>Weather and insights</button>}
       </div>
       <div className="relative z-10 shrink-0 overflow-hidden border-t border-line bg-[#07132a]">
-        <NightScene star={false} className="opacity-60" />
         <div className="relative flex gap-x-9 gap-y-2 overflow-x-auto px-5 py-3">
           {([['Aircraft shown', shown.length, null], ['Arrivals', n('arrival'), FLOW_COLOR.arrival], ['Departures', n('departure'), FLOW_COLOR.departure], ['Overflights and local', n('overflight'), FLOW_COLOR.overflight]] as const).map(([l, v, c]) => (
             <div key={l} className="shrink-0"><div className="font-serif text-[25px] leading-none">{v}</div><div className="mt-1 flex items-center gap-1.5 text-[13px] text-mute">{c && <i className="h-2 w-2 rounded-full" style={{ background: c }} />}{l}</div></div>))}

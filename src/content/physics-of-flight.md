@@ -1,4 +1,4 @@
-An airliner on final approach to Pearson weighs about as much as forty loaded transport trucks, yet it is held up by nothing except the air it pushes downward. This article builds that statement from Newton's laws to the partial differential equations that govern the air itself, and shows where each simplification enters.
+An Airbus A320 on final approach to Pearson weighs about 62 tonnes, more than a fully loaded highway truck, and nothing holds it up except the air it pushes downward. This article builds that statement from Newton's laws to the partial differential equations that govern the air itself, and shows where each simplification enters.
 
 ## The four forces
 

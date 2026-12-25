@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { createPortal } from 'react-dom'
 import * as ml from 'maplibre-gl'
 import { Protocol } from 'pmtiles'
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { asset } from '@/lib/format'
 import { useSettings } from '@/lib/settings'
@@ -10,6 +11,7 @@ import { AIRPORTS, CITIES, LANDMARKS } from '@/data/airports'
 let registered = false
 function register() {
   if (registered) return
+  ml.setWorkerUrl(workerUrl)
   ml.addProtocol('pmtiles', new Protocol().tile)
   registered = true
 }
@@ -91,6 +93,7 @@ export function MapView({ bounds, center, zoom, padding = 30, className = 'h-ful
     }
     m.touchZoomRotate.disableRotation()
     if (interactive) m.addControl(new ml.NavigationControl({ showCompass: false }), 'bottom-right')
+    m.on('error', (e) => console.warn('Map:', e.error?.message))
     m.once('load', () => {
       setMap(m)
       // The compact credit opens expanded; fold it so that it does not cover the map.
@@ -109,7 +112,7 @@ export function MapView({ bounds, center, zoom, padding = 30, className = 'h-ful
   }, [winter, map])
   return (
     <div className={'relative overflow-hidden ' + className}>
-      <div ref={box} className="absolute inset-0" role="region" aria-label={label} />
+      <div ref={box} className="!absolute inset-0" role="region" aria-label={label} />
       {fail && <div className="absolute inset-0 grid place-items-center p-6 text-center text-mute">The map needs WebGL, which this browser did not provide. {fail}</div>}
       {map && <Ctx.Provider value={map}>
         {labels && <Labels />}

@@ -87,8 +87,8 @@ h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; line-height: 1.12
 
 /* Long-form articles */
 .prose { font-size: 17px; line-height: 1.68; color: #d5e2f3; }
-.prose > * { max-width: 68ch; }
-.prose > .wide, .prose > figure, .prose > .katex-display, .prose > .tablewrap { max-width: none; }
+.prose > *, .prose-part > * { max-width: 68ch; }
+.prose > .wide, .prose > figure, .prose-part > .katex-display, .prose-part > .tablewrap { max-width: none; }
 .prose h2 { font-size: 1.75rem; margin: 2.6rem 0 0.8rem; color: var(--color-ink); scroll-margin-top: 90px; }
 .prose h3 { font-size: 1.28rem; margin: 1.9rem 0 0.5rem; color: var(--color-ink); scroll-margin-top: 90px; }
 .prose p { margin: 0 0 1.05rem; }

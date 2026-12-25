@@ -63,14 +63,10 @@ function ridge(seed: number, base: number, amp: number, step: number) {
 const FAR = ridge(3, 860, 210, 38)
 const NEAR = ridge(11, 900, 120, 30)
 const poly = (p: [number, number][]) => `M0 900L${p.map((q) => q.map((n) => n.toFixed(0)).join(' ')).join('L')}L1600 900Z`
-/** Snow on the lit side of each peak. */
-const caps = FAR.slice(1, -1).map((p, i) => {
+/** Shaded side of each peak. */
+const shade = FAR.slice(1, -1).map((p, i) => {
   const a = FAR[i], b = FAR[i + 2]
-  if (p[1] > a[1] || p[1] > b[1]) return ''
-  const k = 0.62
-  const l = [p[0] + (a[0] - p[0]) * k, p[1] + (a[1] - p[1]) * k]
-  const r = [p[0] + (b[0] - p[0]) * 0.8, p[1] + (b[1] - p[1]) * 0.8]
-  return `M${p}L${l}L${(l[0] * 2 + p[0]) / 3} ${l[1] + 7}L${p[0] - 3} ${l[1] - 8}L${p[0] + 5} ${r[1] + 9}L${r}Z`
+  return p[1] > a[1] || p[1] > b[1] ? '' : `M${p}L${b}L${b[0] - 6} 900L${p[0] + 10} 900L${p[0] - 4} ${(p[1] + 900) / 2}Z`
 }).join('')
 
 /** The Northstar scene: one bright star over a night sky, with snowy mountains in Winter Mode. */
@@ -84,7 +80,7 @@ export function NightScene({ className = '', star = true }: { className?: string
         </linearGradient>
         <radialGradient id="halo"><stop offset="0" stopColor="#bfe0ff" stopOpacity=".55" /><stop offset=".25" stopColor="#4aa8f0" stopOpacity=".18" /><stop offset="1" stopColor="#4aa8f0" stopOpacity="0" /></radialGradient>
         <radialGradient id="neb"><stop offset="0" stopColor="#3d59c4" stopOpacity=".28" /><stop offset="1" stopColor="#3d59c4" stopOpacity="0" /></radialGradient>
-        <linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#24456f" /><stop offset="1" stopColor="#0a1c38" /></linearGradient>
+        <linearGradient id="rock" gradientUnits="userSpaceOnUse" x1="0" y1="560" x2="0" y2="860"><stop offset="0" stopColor="#e6f2ff" /><stop offset=".3" stopColor="#a9c9ec" /><stop offset=".62" stopColor="#3f689c" /><stop offset="1" stopColor="#12294c" /></linearGradient>
       </defs>
       <rect width="1600" height="900" fill="url(#sky)" />
       <ellipse cx="360" cy="330" rx="520" ry="300" fill="url(#neb)" /><ellipse cx="1260" cy="240" rx="480" ry="280" fill="url(#neb)" />
@@ -93,7 +89,7 @@ export function NightScene({ className = '', star = true }: { className?: string
         <circle r="260" fill="url(#halo)" />
         <path d="M0-120C3-26 9-9 26-5 48-2 74 0 96 0 74 0 48 2 26 5 9 9 3 26 0 170-3 26-9 9-26 5-48 2-74 0-96 0-74 0-48-2-26-5-9-9-3-26 0-120Z" fill="#f4faff" />
       </g>}
-      {winter && <><path d={poly(FAR)} fill="url(#rock)" /><path d={caps} fill="#cfe4fa" opacity=".82" /></>}
+      {winter && <><path d={poly(FAR)} fill="url(#rock)" /><path d={shade} fill="#0a1c38" opacity=".42" /></>}
       <path d={poly(NEAR)} fill={winter ? '#071630' : '#060f20'} />
     </svg>
   )
