@@ -34,7 +34,7 @@ export default function Status() {
     'Hazards aloft': hz.list ? `${hz.list.length} areas worldwide, ${ago(now - hz.updated)}` : hz.error ?? 'Loading',
     'Aircraft photos': 'Asked for when you select an aircraft', 'Usual routes': 'Asked for when you select an aircraft',
   }
-  const all = useMemo(() => GROUPS.map((g) => ({ g, ...safety(g, h, off, relay) })), [h, off, relay]), main = all.filter((x) => x.of > 1), low = main.reduce((a, b) => (b.factor < a.factor ? b : a))
+  const all = useMemo(() => GROUPS.map((g) => ({ g, ...safety(g, h, off, relay) })), [h, off, relay]), main = all.filter((x) => x.of >= 5), low = main.reduce((a, b) => (b.factor < a.factor ? b : a))
   const flip = (id: SourceId) => { const n = new Set(off); if (n.has(id)) n.delete(id); else n.add(id); setDrill(n) }
   /** Take out the first working layer of one feed. */
   const strike = (g: string) => { const s = SOURCES.find((x) => x.group === g && !FIXED.has(x.id) && standing(x.id, h, off, relay) !== 'off'); if (s) flip(s.id) }
@@ -42,7 +42,7 @@ export default function Status() {
     <Page title="Data Health" deck="Every outside source can fail. This page shows how many could fail before you would notice, and lets you break them to check."
       actions={<button className="btn" onClick={() => { wakeAll(); reconnect(); reloadWeather(); loadAero(); reloadOfficial(); loadHazards() }}><RefreshCw size={15} />Check all now</button>}>
       <section className="panel mb-4 grid gap-6 p-6 md:grid-cols-[minmax(200px,auto)_1fr] md:items-center">
-        <div><div className="font-serif text-[86px] leading-[0.85]">{low.factor}</div><div className="mt-3 text-[15px] text-mute">Lowest factor of safety right now<span className="block text-dim">{low.g}</span></div></div>
+        <div><div className="font-serif text-[86px] leading-[0.85]">{low.factor}</div><div className="mt-3 text-[15px] text-mute">Lowest factor of safety among the eight main feeds<span className="block text-dim">{low.g}</span></div></div>
         <div>
           <p className="max-w-[62ch] text-[16px]">In a structure, the factor of safety is the load it can carry divided by the load it must carry. Here the load is one: a single working source is enough. The factor is the number of layers standing, and the design target is five.</p>
           <p className="mt-3 max-w-[62ch] text-[15px] text-mute">Layers that share a network can fail together, so each feed also shows how many separate networks stand behind it. That second number is the more honest one. <To to="/articles/factor-of-safety">Why redundancy is not simple counting</To></p>

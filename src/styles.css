@@ -162,3 +162,6 @@ input[type='range'] { width: 100%; accent-color: var(--color-accent); height: 28
 .type-photo figcaption { padding: 0 1rem; font-size: 12.5px; }
 
 @media (max-width: 640px) { .sky-text { font-size: 3px } }
+
+.tabs { scrollbar-width: none }
+.tabs::-webkit-scrollbar { display: none }
