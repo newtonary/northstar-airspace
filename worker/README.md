@@ -12,7 +12,7 @@ This Worker passes their public data through. It runs on Cloudflare's free plan 
 
 ## The adsb.lol key
 
-adsb.lol allows 500 requests a day per address without a key, and Cloudflare Workers share addresses, so that allowance is always used up. A free key fixes it.
+adsb.lol allows 500 requests a day per address without a key, and Cloudflare Workers share addresses, so that allowance is sometimes already used up and the map falls back to recordings. A free key gives the relay its own allowance.
 
 1. Get one at [adsb.lol/mmb](https://www.adsb.lol/mmb). An anonymous key takes a minute and lasts a month. A key requested with a description of the project allows 1,000 requests a day.
 2. In Cloudflare open the Worker, **Settings → Variables and Secrets → Add**, type **Secret**, name `ADSBLOL_KEY`, and paste the key. Never put it in this repository.
