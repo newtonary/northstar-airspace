@@ -44,7 +44,7 @@ export default function About() {
     <Page title="About Northstar Airspace" deck="An independent engineering project about the aircraft over Toronto, Hamilton and the rest of the world, and the physics that keeps them there.">
       <div className="grid gap-10 lg:grid-cols-[1.4fr_1fr]">
         <div className="prose !text-[17px]">
-          <p>Northstar Airspace is built by <strong>Ata Ul Haye Ahmad</strong>, a Mechanical Engineering student at McMaster University in Hamilton. It is part of <strong>Northstar Intelligence</strong>.</p>
+          <p>Northstar Airspace is built by <strong>Ata Ul Haye Ahmad</strong>, a Mechanical Engineering student at McMaster University in Hamilton. It is part of <strong>Newtonary Group</strong>.</p>
           <p>The idea is simple. An aircraft on a map is a moving engineering problem: a wing at some lift coefficient, an engine at some thrust, a crew spending energy at a planned rate. The data to see that is public. This site joins it to the equations.</p>
           <p>One rule runs through every page. A value that an aircraft or weather station sent is marked as <em>reported</em>. A value worked out here is marked as <em>estimated</em>, with its method and limits. If a source is down, the site says so and shows labelled recordings instead of inventing traffic.</p>
           <p>Good places to start: <To to="/hub/approach">replay an approach to Pearson</To>, <To to="/hub/simulator">fly the simulator</To>, or read <To to="/hub/physics-of-flight">Physics of Flight</To>.</p>
@@ -69,9 +69,8 @@ export default function About() {
           </div>
           <div>
             <label className="block" htmlFor="relay">Live data relay</label>
-            <p className="mb-2 text-[14px] text-mute">The best live sources do not allow direct calls from web pages. A small free Cloudflare Worker, included in the code, passes them through. Paste its address here to use it in this browser.</p>
+            <p className="mb-2 text-[14px] text-mute">The best live sources do not allow direct calls from web pages. A small relay passes them through. Paste its address here to use it in this browser.</p>
             <div className="flex gap-2"><input id="relay" className="field flex-1" placeholder="https://northstar-relay.example.workers.dev" value={relay} onChange={(e) => setRelay(e.target.value)} /><button className="btn" onClick={save}>Save</button></div>
-            <p className="mt-2 text-[14px]"><Ext href="https://github.com/newtonary/northstar-airspace/tree/main/worker">How to set one up</Ext></p>
           </div>
         </div>
         {msg && <p className="mt-4 text-[14px] text-ice" role="status">{msg}</p>}
@@ -86,7 +85,7 @@ export default function About() {
           <li>Official charts and live radio are linked, not copied, because of their licences.</li>
         </ul></Panel>
         <Panel title="Privacy"><p className="text-[15px] text-mute">There are no accounts, cookies, analytics or adverts. Settings and recorded arrivals stay in this browser. Your browser does contact the data sources above directly, as with any website, and they can see its address.</p>
-          <h3 className="mb-1 mt-5 text-[18px]">How it is made</h3><p className="text-[15px] text-mute">React, TypeScript, Vite, Tailwind CSS and MapLibre GL, with charts, flow solver and flight model written for this site. <Ext href="https://github.com/newtonary/northstar-airspace">Source code on GitHub</Ext></p></Panel>
+          <h3 className="mb-1 mt-5 text-[18px]">How it is made</h3><p className="text-[15px] text-mute">React, TypeScript, Vite, Tailwind CSS and MapLibre GL, with charts, flow solver and flight model written for this site.</p></Panel>
       </div>
       <Panel title="Photographs" className="mt-5"><p className="mb-3 text-[14px] text-mute">All from Wikimedia Commons, resized. Follow a link for the author’s page and full licence.</p><ul className="columns-1 gap-8 text-[14px] sm:columns-2">{Object.entries(remote as Record<string, string>).map(([id, f]) => { const c = (photos as Record<string, { author: string; license: string }>)[id]; return <li key={id} className="mb-1.5 break-inside-avoid"><Ext href={`https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f.replace(/ /g, '_'))}`}>{f.replace(/\.\w+$/, '')}</Ext>{c && <span className="text-dim">, {c.author}, {c.license}</span>}</li> })}</ul></Panel>
       <div className="mt-5"><Notice tone="warn">{DISCLAIMER}</Notice></div>

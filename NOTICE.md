@@ -1,6 +1,6 @@
 # Data and media licences
 
-The MIT licence in `LICENSE` covers the source code. The data and media below keep their own terms.
+The source code is covered by `LICENSE`. The data and media below belong to others and keep their own terms.
 
 | Material | Where | Terms |
 | --- | --- | --- |
